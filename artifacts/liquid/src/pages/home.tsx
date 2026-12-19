@@ -397,7 +397,7 @@ export default function Home() {
             <button
               type="button"
               onClick={() => setShowBatchModal(true)}
-              className="text-xs font-bold text-amber-800 dark:text-amber-400 hover:text-amber-950 dark:hover:text-amber-200 flex items-center gap-1 self-end sm:self-auto shrink-0 transition-colors"
+              className="text-xs font-bold text-amber-800 dark:text-amber-400 hover:text-amber-950 dark:hover:text-amber-200 flex items-center gap-1 min-h-6 py-1 self-end sm:self-auto shrink-0 transition-colors"
             >
               Review batch exit <ArrowRight className="w-3.5 h-3.5" />
             </button>
@@ -452,7 +452,7 @@ export default function Home() {
             </h3>
             <Link
               href="/alerts"
-              className="text-xs font-semibold text-purple-700 dark:text-purple-400 hover:text-purple-900 dark:hover:text-purple-300 flex items-center gap-1 transition-colors"
+              className="text-xs font-semibold text-purple-700 dark:text-purple-400 hover:text-purple-900 dark:hover:text-purple-300 flex items-center gap-1 min-h-6 py-1 shrink-0 transition-colors"
             >
               All catalyst alerts <ArrowRight className="w-3 h-3" />
             </Link>

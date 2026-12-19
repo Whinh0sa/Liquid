@@ -99,7 +99,7 @@ export default function NotificationCenter() {
                 type="button"
                 aria-label="Close notification popover"
                 onClick={() => setOpen(false)}
-                className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1A1F2E]"
+                className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1A1F2E]"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
