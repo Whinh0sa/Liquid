@@ -149,7 +149,7 @@ export default function Alerts() {
           <div>
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 mb-2 transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-6 py-1 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 mb-1 transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Back to Workstation Dashboard

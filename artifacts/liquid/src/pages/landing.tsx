@@ -747,9 +747,9 @@ export default function Landing() {
           <p className="text-xs text-gray-400">
             Market estimates only. Liquid does not provide financial advice. Final valuations subject to platform verification.
           </p>
-          <div className="flex gap-4">
-            <Link href="/dashboard"><span className="text-xs text-gray-400 hover:text-gray-600 transition-colors cursor-pointer">Dashboard</span></Link>
-            <Link href="/alerts"><span className="text-xs text-gray-400 hover:text-gray-600 transition-colors cursor-pointer">Alerts</span></Link>
+          <div className="flex items-center gap-4">
+            <Link href="/dashboard" className="inline-flex items-center min-h-6 py-1 text-xs text-gray-400 hover:text-gray-600 transition-colors">Dashboard</Link>
+            <Link href="/alerts" className="inline-flex items-center min-h-6 py-1 text-xs text-gray-400 hover:text-gray-600 transition-colors">Alerts</Link>
           </div>
         </div>
       </footer>

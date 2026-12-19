@@ -320,7 +320,7 @@ function HudCard({
             aria-label={`Select ${asset.name}`}
             onClick={onToggle}
             className={[
-              "h-5 w-5 rounded-md border grid place-items-center transition-colors",
+              "h-6 w-6 shrink-0 rounded-md border grid place-items-center transition-colors",
               selected
                 ? "bg-purple-600 border-purple-600 text-white"
                 : "border-gray-200 dark:border-slate-700 bg-white dark:bg-[#1A1F2E] hover:border-gray-300 dark:hover:border-slate-600",

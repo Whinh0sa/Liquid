@@ -209,7 +209,7 @@ export default function AssetCard({
           setShowAlertInput(true);
           setAlertInput(current.toFixed(0));
         }}
-        className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+        className="flex items-center gap-1.5 min-h-6 py-1 text-xs text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
       >
         <Bell className="w-3 h-3 text-slate-400" />
         <span>Set price floor alert</span>
@@ -225,7 +225,7 @@ export default function AssetCard({
         type="button"
         aria-label="Clear alert"
         onClick={() => onSetAlert(asset.id, null)}
-        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors p-0.5"
+        className="min-h-6 min-w-6 p-1.5 flex items-center justify-center rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1A1F2E] transition-colors shrink-0"
       >
         <X className="w-3.5 h-3.5" />
       </button>

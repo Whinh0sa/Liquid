@@ -324,7 +324,7 @@ export default function AddItemModal({ open, onOpenChange }: AddItemModalProps) 
                       placeholder="e.g. Apple, Sony, Rolex"
                       className="w-full h-10 px-3 text-xs bg-slate-50 dark:bg-[#1A1F2E] border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-[#7C3AED] focus:bg-white dark:focus:bg-[#0B0D13] text-slate-900 dark:text-slate-100 font-medium transition-colors"
                     />
-                    <div className="flex items-center gap-1.5 mt-2 overflow-x-auto pb-1 scrollbar-none">
+                    <div className="flex items-center gap-2 mt-2 overflow-x-auto pb-1 scrollbar-none">
                       {selectedCatMeta.sampleMakes.map((p) => (
                         <button
                           key={p}
@@ -333,7 +333,7 @@ export default function AddItemModal({ open, onOpenChange }: AddItemModalProps) 
                             setMake(p);
                             if (PRESET_MODELS[p]?.[0]) setModel(PRESET_MODELS[p][0]);
                           }}
-                          className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors whitespace-nowrap ${
+                          className={`inline-flex items-center justify-center min-h-6 min-w-6 px-2.5 py-1 rounded text-[10px] font-medium transition-colors whitespace-nowrap shrink-0 ${
                             make === p
                               ? "bg-purple-100 text-purple-700 dark:bg-purple-900/60 dark:text-purple-300 border border-purple-300 dark:border-purple-700"
                               : "bg-slate-100 dark:bg-[#1A1F2E] text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-[#23283A]"
@@ -358,13 +358,13 @@ export default function AddItemModal({ open, onOpenChange }: AddItemModalProps) 
                       className="w-full h-10 px-3 text-xs bg-slate-50 dark:bg-[#1A1F2E] border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-[#7C3AED] focus:bg-white dark:focus:bg-[#0B0D13] text-slate-900 dark:text-slate-100 font-medium transition-colors"
                     />
                     {PRESET_MODELS[make] && (
-                      <div className="flex items-center gap-1.5 mt-2 overflow-x-auto pb-1 scrollbar-none">
+                      <div className="flex items-center gap-2 mt-2 overflow-x-auto pb-1 scrollbar-none">
                         {PRESET_MODELS[make].map((m) => (
                           <button
                             key={m}
                             type="button"
                             onClick={() => setModel(m)}
-                            className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors whitespace-nowrap ${
+                            className={`inline-flex items-center justify-center min-h-6 min-w-6 px-2.5 py-1 rounded text-[10px] font-medium transition-colors whitespace-nowrap shrink-0 ${
                               model === m
                                 ? "bg-purple-100 text-purple-700 dark:bg-purple-900/60 dark:text-purple-300 border border-purple-300 dark:border-purple-700"
                                 : "bg-purple-50/70 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60"
@@ -593,13 +593,13 @@ export default function AddItemModal({ open, onOpenChange }: AddItemModalProps) 
                     placeholder="e.g. Hardware Keynote Expected"
                     className="w-full h-10 px-3 text-xs bg-slate-50 dark:bg-[#1A1F2E] border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-[#7C3AED] focus:bg-white dark:focus:bg-[#0B0D13] text-slate-900 dark:text-slate-100 font-medium transition-colors"
                   />
-                  <div className="flex items-center gap-1.5 mt-2 overflow-x-auto pb-1 scrollbar-none">
+                  <div className="flex items-center gap-2 mt-2 overflow-x-auto pb-1 scrollbar-none">
                     {CLIFF_REASONS.map((r) => (
                       <button
                         key={r}
                         type="button"
                         onClick={() => setCliffReason(r)}
-                        className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors whitespace-nowrap ${
+                        className={`inline-flex items-center justify-center min-h-6 min-w-6 px-2.5 py-1 rounded text-[10px] font-medium transition-colors whitespace-nowrap shrink-0 ${
                           cliffReason === r
                             ? "bg-purple-100 text-purple-700 dark:bg-purple-900/60 dark:text-purple-300 border border-purple-300 dark:border-purple-700"
                             : "bg-slate-100 dark:bg-[#1A1F2E] text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-[#23283A]"
