@@ -359,8 +359,20 @@ export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSell
             {/* Sticky Action Footer */}
             <div className="px-6 pb-6 pt-4 border-t border-gray-100 dark:border-slate-800 space-y-3">
               {isAlreadySold ? (
-                <div className="w-full h-14 flex items-center justify-center rounded-xl text-sm font-semibold text-red-500 bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900/50">
-                  {asset.status === "LIQUIDATE" ? "Sale pending…" : "In transit"}
+                <div className="space-y-2.5">
+                  <div className="w-full h-12 flex items-center justify-center rounded-xl text-sm font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50">
+                    {asset.status === "LIQUIDATE"
+                      ? "Marked for liquidation — ready for external listing"
+                      : "Marked as in transit"}
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="btn-generate-exit-listing"
+                    onClick={() => setShowExitModal(true)}
+                    className="w-full h-11 rounded-xl font-bold text-sm tracking-wide bg-white dark:bg-[#1A1F2E] border border-purple-200 dark:border-purple-800/60 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-[#23283A] transition-colors inline-flex items-center justify-center gap-1.5"
+                  >
+                    Generate Exit Listing
+                  </button>
                 </div>
               ) : (
                 <>
@@ -382,10 +394,10 @@ export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSell
                     }}
                   >
                     {sellStage === "processing"
-                      ? "PROCESSING..."
+                      ? "UPDATING STATUS..."
                       : sellStage === "success"
-                        ? "FUNDS SECURED!"
-                        : `SELL NOW · ${fmt(conditionAdjustedValue)}`}
+                        ? "MARKED FOR LIQUIDATION"
+                        : `MARK FOR LIQUIDATION · ${fmt(conditionAdjustedValue)}`}
                   </button>
 
                   <button
@@ -403,9 +415,9 @@ export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSell
                         key="success-msg"
                         initial={{ opacity: 0, y: -4 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="text-center text-xs text-emerald-600 font-semibold mt-2"
+                        className="text-center text-xs text-emerald-600 dark:text-emerald-400 font-semibold mt-2"
                       >
-                        Sale confirmed — funds will be transferred within 1–2 business days.
+                        Portfolio status updated to Liquidate. Use Generate Exit Listing to post on external marketplaces.
                       </motion.p>
                     ) : sellStage === "processing" ? (
                       <motion.p
@@ -414,7 +426,7 @@ export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSell
                         animate={{ opacity: 1 }}
                         className="text-center text-xs text-gray-400 mt-2"
                       >
-                        Submitting your liquidation order…
+                        Updating portfolio status…
                       </motion.p>
                     ) : (
                       <motion.p
@@ -423,7 +435,7 @@ export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSell
                         animate={{ opacity: 1 }}
                         className="text-center text-xs text-gray-400 mt-2"
                       >
-                        {sellWindow?.sellByLabel ?? `Avoid the projected ${fmt(dropDollars)} loss`}
+                        Tracks exit intent in your portfolio · {sellWindow?.sellByLabel ?? `Target before ${fmt(dropDollars)} projected drop`}
                       </motion.p>
                     )}
                   </AnimatePresence>

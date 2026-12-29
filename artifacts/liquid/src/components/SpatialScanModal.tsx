@@ -35,7 +35,7 @@ import SpatialCanvas, { type CanvasBox, type ScanUrgency, type SpatialBox } from
 import { parseVoiceCommand, getSpeechRecognitionCtor } from "@/lib/voiceSelection";
 import type { VoiceSelectableAsset } from "@/lib/voiceSelection";
 
-type ScanState = "idle" | "preview" | "scanning" | "results" | "committing" | "committed";
+type ScanState = "idle" | "preview" | "scanning" | "results" | "error" | "committing" | "committed";
 
 interface DetectedAsset {
   id?: string;
@@ -54,7 +54,7 @@ interface DetectedAsset {
 }
 
 interface ScanResponse {
-  source: "meta-model" | "mock" | "sam-3.1" | "muse-spark-1.3" | string;
+  source: "meta-model" | "mock" | "muse-spark-1.3" | string;
   detectedAssets: DetectedAsset[];
   portfolioSummary: {
     totalDetectedValue: number;
@@ -63,81 +63,11 @@ interface ScanResponse {
   };
 }
 
-const FALLBACK_SAM_SCAN: ScanResponse = {
-  source: "sam-3.1",
-  detectedAssets: [
-    {
-      id: "sam-macbook",
-      name: "MacBook Pro 14 M1 Pro",
-      make: "Apple",
-      model: "MacBook Pro 14 M1 Pro",
-      category: "TECH",
-      condition: "Good",
-      estimatedValueDollars: 920,
-      depreciationCliffDays: 21,
-      cliffReason: "Next hardware refresh cycle expected to pressure M1 Pro resale prices. 21-day cliff before liquidity drops by 12%.",
-      urgency: "Critical",
-      sellRecommendation: "List within the next 2 weeks to sell ahead of the depreciation cliff.",
-      confidence: 0.94,
-      box: { ymin: 24, xmin: 12, ymax: 66, xmax: 56 },
-    },
-    {
-      id: "sam-sony",
-      name: "Sony WH-1000XM4",
-      make: "Sony",
-      model: "WH-1000XM4",
-      category: "TECH",
-      condition: "Good",
-      estimatedValueDollars: 165,
-      depreciationCliffDays: 45,
-      cliffReason: "Newer WH-1000X generation discounts are steadily eroding XM4 resale value.",
-      urgency: "Medium",
-      sellRecommendation: "List within the next month; bundle the case and cable for a faster sale.",
-      confidence: 0.88,
-      box: { ymin: 44, xmin: 72, ymax: 78, xmax: 95 },
-    },
-    {
-      id: "sam-keychron",
-      name: "Keychron Q1 Pro",
-      make: "Keychron",
-      model: "Q1 Pro",
-      category: "TECH",
-      condition: "Like New",
-      estimatedValueDollars: 120,
-      depreciationCliffDays: 160,
-      cliffReason: "No imminent replacement expected; value decline is gradual.",
-      urgency: "Low",
-      sellRecommendation: "Safe to hold — monitor prices and sell when convenient.",
-      confidence: 0.85,
-      box: { ymin: 62, xmin: 32, ymax: 90, xmax: 74 },
-    },
-    {
-      id: "sam-lg",
-      name: "LG 27UK850 4K Monitor",
-      make: "LG",
-      model: "27UK850",
-      category: "TECH",
-      condition: "Good",
-      estimatedValueDollars: 210,
-      depreciationCliffDays: 84,
-      cliffReason: "New 4K monitor releases and seasonal sales are set to undercut used pricing.",
-      urgency: "High",
-      sellRecommendation: "List immediately — local pickup avoids freight damage and fees.",
-      confidence: 0.86,
-      box: { ymin: 6, xmin: 36, ymax: 48, xmax: 86 },
-    },
-  ],
-  portfolioSummary: {
-    totalDetectedValue: 1415,
-    immediateActionCount: 2,
-    scanNotes: "Meta SAM 3.1 & Muse Spark 1.3: 4 hardware sectors identified on workspace. Depreciation cliffs locked.",
-  },
-};
-
 interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onCommitted?: (count: number) => void;
+  onManualAdd?: () => void;
 }
 
 const COND_MULT: Record<string, number> = {
@@ -208,12 +138,30 @@ function TerminalHeader({
   scanNotes?: string;
   source?: string;
 }) {
+  const isMockSource = !source || source === "mock";
+  const sourceLabel = isMockSource ? "DEMO / MOCK FALLBACK" : `LIVE · ${String(source).toUpperCase()}`;
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-3">
+    <div className="space-y-3">
+      {isMockSource && (
+        <div
+          data-testid="scan-mock-source-banner"
+          className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-4 py-2.5 flex items-center gap-2.5 text-xs text-amber-900 dark:text-amber-200"
+        >
+          <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+          <span>
+            <strong>Sample / Mock Scan:</strong> The backend vision service returned sample data because a live Meta Model API key is not configured.
+          </span>
+        </div>
+      )}
+      <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-3">
       <div className="rounded-2xl border border-slate-800 bg-slate-950 text-white p-4 sm:p-5 shadow-sm flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <span className="font-mono text-[10px] tracking-[0.24em] text-emerald-300">
-            LIQUID TERMINAL // SCAN {String(source ?? "mock").toUpperCase()}
+        <div className="flex items-center justify-between gap-2">
+          <span
+            data-testid="scan-source-label"
+            className={`font-mono text-[10px] tracking-[0.2em] ${isMockSource ? "text-amber-300" : "text-emerald-300"}`}
+          >
+            LIQUID TERMINAL // {sourceLabel}
           </span>
           <span className="font-mono text-[9px] px-2 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/20">
             {totalDetected} SEGMENTS
@@ -262,6 +210,7 @@ function TerminalHeader({
           <span className="px-2 py-1 rounded-full bg-white border border-gray-200">Swappa 90% tech</span>
           <span className="px-2 py-1 rounded-full bg-white border border-gray-200">Marketplace 98%</span>
         </div>
+      </div>
       </div>
     </div>
   );
@@ -412,11 +361,12 @@ function HudCard({
   );
 }
 
-export default function SpatialScanModal({ open, onOpenChange, onCommitted }: Props) {
+export default function SpatialScanModal({ open, onOpenChange, onCommitted, onManualAdd }: Props) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const [state, setState] = useState<ScanState>("idle");
+  const [scanError, setScanError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
   const [mimeType, setMimeType] = useState("image/jpeg");
@@ -438,6 +388,7 @@ export default function SpatialScanModal({ open, onOpenChange, onCommitted }: Pr
 
   const reset = useCallback((): void => {
     setState("idle");
+    setScanError(null);
     setPreviewSrc(null);
     setMimeType("image/jpeg");
     setBase64("");
@@ -607,15 +558,17 @@ export default function SpatialScanModal({ open, onOpenChange, onCommitted }: Pr
   const executeScan = useCallback(
     async (scanBase64: string, scanMime = "image/jpeg"): Promise<void> => {
       setState("scanning");
+      setScanError(null);
 
       const apiKey = (import.meta.env.VITE_META_MODEL_API_KEY as string | undefined)?.trim();
       let scanData: ScanResponse | null = null;
+      let lastErrorMessage: string | null = null;
 
       // 1. Try backend API if configured
       if (apiBase) {
         try {
           const controller = new AbortController();
-          const tid = setTimeout(() => controller.abort(), 6000);
+          const tid = setTimeout(() => controller.abort(), 8000);
           const url = `${apiBase}/api/ai/scan`;
           const res = await customFetch<ScanResponse>(url, {
             method: "POST",
@@ -623,12 +576,15 @@ export default function SpatialScanModal({ open, onOpenChange, onCommitted }: Pr
             signal: controller.signal,
           } as unknown as RequestInit);
           clearTimeout(tid);
-          if (res && Array.isArray(res.detectedAssets) && res.detectedAssets.length > 0) {
+          if (res && Array.isArray(res.detectedAssets)) {
             scanData = res;
           }
-        } catch (e) {
-          console.warn("Backend scan failed or unavailable, trying direct Meta AI / fallback:", e);
+        } catch (e: any) {
+          console.warn("Backend scan failed or unavailable:", e);
+          lastErrorMessage = e?.message || "Backend vision scan service is unavailable.";
         }
+      } else {
+        lastErrorMessage = "No live vision backend is configured in this environment.";
       }
 
       // 2. Direct Meta AI Vision API call if key is available
@@ -653,7 +609,7 @@ export default function SpatialScanModal({ open, onOpenChange, onCommitted }: Pr
                 {
                   role: "system",
                   content:
-                    "You are Liquid 2.0's spatial asset scanner (powered by Meta SAM 3.1 & Muse Spark 1.3). Inspect the photo and identify every resaleable physical item.\nReturn STRICT JSON only: {\"detectedAssets\":[{\"name\":string,\"make\":string,\"model\":string,\"category\":\"TECH\"|\"FASHION\",\"condition\":string,\"estimatedValue\":number,\"depreciationCliffDays\":number,\"cliffReason\":string,\"urgency\":\"Low\"|\"Medium\"|\"High\"|\"Critical\",\"sellRecommendation\":string,\"confidence\":number,\"box\":{\"ymin\":number,\"xmin\":number,\"ymax\":number,\"xmax\":number}}],\"portfolioSummary\":{\"totalDetectedValue\":number,\"immediateActionCount\":number,\"scanNotes\":string}}",
+                    "You are Liquid 2.0's spatial asset scanner. Inspect the photo and identify every resaleable physical item.\nReturn STRICT JSON only: {\"detectedAssets\":[{\"name\":string,\"make\":string,\"model\":string,\"category\":\"TECH\"|\"FASHION\",\"condition\":string,\"estimatedValue\":number,\"depreciationCliffDays\":number,\"cliffReason\":string,\"urgency\":\"Low\"|\"Medium\"|\"High\"|\"Critical\",\"sellRecommendation\":string,\"confidence\":number,\"box\":{\"ymin\":number,\"xmin\":number,\"ymax\":number,\"xmax\":number}}],\"portfolioSummary\":{\"totalDetectedValue\":number,\"immediateActionCount\":number,\"scanNotes\":string}}",
                 },
                 {
                   role: "user",
@@ -681,9 +637,9 @@ export default function SpatialScanModal({ open, onOpenChange, onCommitted }: Pr
               const end = content.lastIndexOf("}");
               if (start !== -1 && end !== -1 && end > start) {
                 const parsed = JSON.parse(content.slice(start, end + 1));
-                if (Array.isArray(parsed.detectedAssets) && parsed.detectedAssets.length > 0) {
+                if (Array.isArray(parsed.detectedAssets)) {
                   scanData = {
-                    source: "muse-spark-1.3",
+                    source: "meta-model",
                     detectedAssets: parsed.detectedAssets.map((a: any, i: number) => ({
                       id: `meta-${i}`,
                       name: a.name || `Item ${i + 1}`,
@@ -697,26 +653,39 @@ export default function SpatialScanModal({ open, onOpenChange, onCommitted }: Pr
                       urgency: a.urgency || "Medium",
                       sellRecommendation: a.sellRecommendation || "List on secondary marketplace",
                       confidence: Number(a.confidence || 0.88),
-                      box: a.box || FALLBACK_SAM_SCAN.detectedAssets[i % FALLBACK_SAM_SCAN.detectedAssets.length].box,
+                      box: a.box,
                     })),
                     portfolioSummary: {
-                      totalDetectedValue: Number(parsed.portfolioSummary?.totalDetectedValue || 1200),
-                      immediateActionCount: Number(parsed.portfolioSummary?.immediateActionCount || 2),
-                      scanNotes: parsed.portfolioSummary?.scanNotes || "Meta Muse Spark 1.3 live spatial scan completed.",
+                      totalDetectedValue: Number(parsed.portfolioSummary?.totalDetectedValue || 0),
+                      immediateActionCount: Number(parsed.portfolioSummary?.immediateActionCount || 0),
+                      scanNotes: parsed.portfolioSummary?.scanNotes || "Live vision scan completed.",
                     },
                   };
                 }
               }
             }
+          } else {
+            lastErrorMessage = `Vision model returned HTTP ${metaRes.status}.`;
           }
-        } catch (metaErr) {
+        } catch (metaErr: any) {
           console.warn("Direct Meta AI vision scan failed or timed out:", metaErr);
+          lastErrorMessage = metaErr?.message || "Live vision scan timed out.";
         }
       }
 
-      // 3. Fallback to calibrated SAM 3.1 analysis
+      // 3. Explicit failure state — never silently inject hardcoded sample data
       if (!scanData) {
-        scanData = FALLBACK_SAM_SCAN;
+        const message =
+          lastErrorMessage ||
+          "Live spatial vision scan could not be completed. Retry the scan or add items manually.";
+        setScanError(message);
+        setState("error");
+        toast({
+          title: "Spatial scan unavailable",
+          description: message,
+          variant: "destructive",
+        });
+        return;
       }
 
       const withIds: ScanResponse = {
@@ -747,6 +716,7 @@ export default function SpatialScanModal({ open, onOpenChange, onCommitted }: Pr
   const loadSampleDesk = useCallback(async (): Promise<void> => {
     try {
       setState("scanning");
+      setScanError(null);
       const res = await fetch("/sample-workspace.jpg");
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const blob = await res.blob();
@@ -761,12 +731,11 @@ export default function SpatialScanModal({ open, onOpenChange, onCommitted }: Pr
         await executeScan(b64, "image/jpeg");
       };
       reader.readAsDataURL(blob);
-    } catch (err) {
+    } catch (err: any) {
       console.warn("Could not load sample workspace:", err);
       setPreviewSrc("/sample-workspace.jpg");
-      setScanResult(FALLBACK_SAM_SCAN);
-      setSelectedIds(new Set(FALLBACK_SAM_SCAN.detectedAssets.map((a, i) => a.id ?? `detected-${i}`)));
-      setState("results");
+      setScanError(err?.message || "Could not load sample workspace photo for scanning.");
+      setState("error");
     }
   }, [executeScan]);
 
@@ -1026,6 +995,76 @@ export default function SpatialScanModal({ open, onOpenChange, onCommitted }: Pr
                     "MODELING CLIFF PROBABILITY...",
                   ]}
                 />
+              </motion.div>
+            )}
+
+            {state === "error" && (
+              <motion.div
+                key="error"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                className="p-5 sm:p-8 space-y-5"
+              >
+                <div
+                  data-testid="spatial-scan-error-banner"
+                  className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 p-5 flex items-start gap-3.5"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 grid place-items-center shrink-0">
+                    <AlertTriangle className="w-5 h-5" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-sm font-bold text-rose-900 dark:text-rose-200">
+                      Live Vision Scan Failed
+                    </h3>
+                    <p className="text-xs text-rose-700 dark:text-rose-300 mt-1 leading-relaxed">
+                      {scanError ?? "Unable to reach the vision analysis service. No sample items were injected."}
+                    </p>
+                    <p className="text-[11px] text-rose-600/80 dark:text-rose-400/80 mt-2">
+                      You can retry scanning this photo, choose another image, or add your asset manually with catalog lookup.
+                    </p>
+                  </div>
+                </div>
+
+                {previewSrc && (
+                  <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 max-h-64 bg-slate-950 flex items-center justify-center">
+                    <img
+                      src={previewSrc}
+                      alt="Uploaded workspace preview"
+                      className="max-h-64 w-auto object-contain opacity-75"
+                    />
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => reset()}
+                    className="h-10 px-4 rounded-xl bg-white dark:bg-[#1A1F2E] border border-gray-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-[#23283A] transition-colors"
+                  >
+                    Choose Another Photo
+                  </button>
+                  {onManualAdd && (
+                    <button
+                      type="button"
+                      data-testid="btn-scan-manual-entry"
+                      onClick={onManualAdd}
+                      className="h-10 px-4 rounded-xl bg-white dark:bg-[#1A1F2E] border border-purple-200 dark:border-purple-800 text-xs font-bold text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-[#23283A] transition-colors"
+                    >
+                      Add Item Manually
+                    </button>
+                  )}
+                  {base64 && (
+                    <button
+                      type="button"
+                      data-testid="btn-scan-retry"
+                      onClick={() => void doScan()}
+                      className="h-10 px-5 rounded-xl bg-[#7C3AED] text-white text-xs font-bold hover:bg-[#6D28D9] transition-colors"
+                    >
+                      Retry Scan
+                    </button>
+                  )}
+                </div>
               </motion.div>
             )}
 
