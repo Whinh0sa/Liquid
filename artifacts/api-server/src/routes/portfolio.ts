@@ -102,7 +102,11 @@ router.get("/portfolio", async (req, res) => {
 const CreateAssetBody = insertAssetSchema.omit({ userId: true });
 
 router.post("/portfolio", async (req, res) => {
-  const result = CreateAssetBody.safeParse(req.body);
+  const body =
+    req.body && typeof req.body === "object" && typeof req.body.cliffDate === "string"
+      ? { ...req.body, cliffDate: new Date(req.body.cliffDate) }
+      : req.body;
+  const result = CreateAssetBody.safeParse(body);
   if (!result.success) {
     res.status(400).json({ error: result.error.flatten() });
     return;

@@ -6,6 +6,7 @@ import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BrandHeader } from "@/components/BrandHeader";
+import { QueryErrorView } from "@/components/QueryErrorView";
 import { SectionCard } from "@/components/SectionCard";
 import { HealthRing } from "@/components/HealthRing";
 import { computeSellWindow } from "@/constants/sellWindow";
@@ -14,12 +15,12 @@ import { useColors } from "@/hooks/useColors";
 export default function RingsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { data, isLoading, isError, refetch } = useQuery(getGetPortfolioQueryOptions());
+  const { data, isLoading, isError, error, refetch } = useQuery(getGetPortfolioQueryOptions());
   const portfolio = data?.portfolio ?? [];
   const headerTop = Platform.OS === "web" ? Math.max(insets.top, 67) : insets.top;
 
   if (isLoading) return <View style={[styles.centered, { backgroundColor: colors.background, paddingTop: headerTop }]}><ActivityIndicator size="large" color={colors.primary} /></View>;
-  if (isError) return <View style={[styles.centered, { backgroundColor: colors.background, paddingTop: headerTop }]}><Feather name="alert-circle" size={32} color={colors.destructive} /><Text style={[styles.errorText, { color: colors.mutedForeground }]}>Failed to load data</Text><Text style={[styles.retryText, { color: colors.primary }]} onPress={() => refetch()}>Tap to retry</Text></View>;
+  if (isError) return <QueryErrorView error={error} resourceLabel="portfolio health" onRetry={() => refetch()} paddingTop={headerTop} />;
 
   const totalValue = portfolio.reduce((s, a) => s + a.currentValue, 0) / 100;
   const totalPurchase = portfolio.reduce((s, a) => s + a.purchasePrice, 0) / 100;
