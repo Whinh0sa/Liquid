@@ -6,6 +6,7 @@ import { ActivityIndicator, Platform, RefreshControl, ScrollView, StyleSheet, Te
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BrandHeader } from "@/components/BrandHeader";
+import { QueryErrorView } from "@/components/QueryErrorView";
 import { SectionCard } from "@/components/SectionCard";
 import { computeSellWindow, type UrgencyLevel } from "@/constants/sellWindow";
 import { useColors } from "@/hooks/useColors";
@@ -22,13 +23,13 @@ function AlertRow({ alert, colors }: { alert: AlertItem; colors: ReturnType<type
 export default function AlertsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { data, isLoading, isError, refetch, isRefetching } = useQuery(getGetPortfolioQueryOptions());
+  const { data, isLoading, isError, error, refetch, isRefetching } = useQuery(getGetPortfolioQueryOptions());
   const portfolio = data?.portfolio ?? [];
   const headerTop = Platform.OS === "web" ? Math.max(insets.top, 67) : insets.top;
   const alerts: AlertItem[] = portfolio.map((a) => { const sw = computeSellWindow(a.depreciationCliff.daysAway, a.depreciationCliff.projectedDrop / 100); return { id: a.id, model: a.model, category: a.category, urgency: sw.urgency, daysAway: a.depreciationCliff.daysAway, projectedDrop: a.depreciationCliff.projectedDrop, reason: a.depreciationCliff.reason, currentValue: a.currentValue, sellByLabel: sw.sellByLabel }; }).filter((a) => a.urgency !== "PLANNED").sort((a, b) => { const order: Record<UrgencyLevel, number> = { CLIFF: 0, URGENT: 1, WINDOW: 2, PLANNED: 3 }; return order[a.urgency] - order[b.urgency]; });
 
   if (isLoading) return <View style={[styles.centered, { backgroundColor: colors.background, paddingTop: headerTop }]}><ActivityIndicator size="large" color={colors.primary} /></View>;
-  if (isError) return <View style={[styles.centered, { backgroundColor: colors.background, paddingTop: headerTop }]}><Feather name="alert-circle" size={32} color={colors.destructive} /><Text style={[styles.errorText, { color: colors.mutedForeground }]}>Failed to load alerts</Text><Text style={[styles.retryText, { color: colors.primary }]} onPress={() => refetch()}>Tap to retry</Text></View>;
+  if (isError) return <QueryErrorView error={error} resourceLabel="alerts" onRetry={() => refetch()} paddingTop={headerTop} />;
 
   return (
     <ScrollView style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={[styles.content, { paddingTop: headerTop + 12, paddingBottom: insets.bottom + (Platform.OS === "web" ? 34 : 100) }]} showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.primary} />}>
