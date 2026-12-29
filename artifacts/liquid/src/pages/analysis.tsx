@@ -410,13 +410,13 @@ export default function Analysis() {
       <AssetDrawer
         asset={selectedAsset}
         onClose={() => setSelectedAsset(null)}
-        onSell={(id) => {
+        onUpdateStatus={(id, payload) => {
           updateStatusMutation.mutate({
             id,
-            data: { status: "LIQUIDATE" },
+            data: payload,
           });
         }}
-        isSelling={updateStatusMutation.isPending}
+        isUpdating={updateStatusMutation.isPending}
       />
     </AppLayout>
   );

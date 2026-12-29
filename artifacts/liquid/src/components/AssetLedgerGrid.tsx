@@ -28,12 +28,11 @@ export interface LedgerAsset {
   purchasePrice: number;
   depreciationCliff: DepreciationCliff;
   status: string;
-}
-
-interface SoldRecord {
-  saleValue: number;
-  dropAvoided: number;
-  soldAt: number;
+  soldPrice?: number;
+  soldPlatform?: string;
+  soldFees?: number;
+  shippingCost?: number;
+  soldAt?: string;
 }
 
 interface AssetLedgerGridProps {
@@ -42,14 +41,17 @@ interface AssetLedgerGridProps {
   viewType: "tiles" | "list";
   onViewChange: (v: "tiles" | "list") => void;
   sellingIds: Set<string>;
-  soldRecords: Map<string, SoldRecord>;
   priceAlerts: Map<string, number>;
-  onSell: (id: string) => void;
+  onMarkSold: (asset: LedgerAsset) => void;
   onOpen: (asset: LedgerAsset) => void;
   onSetAlert: (id: string, price: number | null) => void;
 }
 
 type FilterTab = "all" | "window" | "urgent" | "exited";
+
+function isExitedStatus(status: string): boolean {
+  return status === "SOLD" || status === "LIQUIDATE" || status === "IN_TRANSIT";
+}
 
 export default function AssetLedgerGrid({
   isLoading,
@@ -57,9 +59,8 @@ export default function AssetLedgerGrid({
   viewType,
   onViewChange,
   sellingIds,
-  soldRecords,
   priceAlerts,
-  onSell,
+  onMarkSold,
   onOpen,
   onSetAlert,
 }: AssetLedgerGridProps) {
@@ -86,7 +87,7 @@ export default function AssetLedgerGrid({
     let exitedCount = 0;
 
     portfolio.forEach((a) => {
-      const isExited = a.status === "LIQUIDATE" || a.status === "IN_TRANSIT" || soldRecords.has(a.id);
+      const isExited = isExitedStatus(a.status);
       if (isExited) {
         exitedCount++;
       } else {
@@ -102,12 +103,12 @@ export default function AssetLedgerGrid({
       urgent: urgentCount,
       exited: exitedCount,
     };
-  }, [portfolio, soldRecords]);
+  }, [portfolio]);
 
   // Filtered portfolio
   const filteredAssets = useMemo(() => {
     return portfolio.filter((a) => {
-      const isExited = a.status === "LIQUIDATE" || a.status === "IN_TRANSIT" || soldRecords.has(a.id);
+      const isExited = isExitedStatus(a.status);
       const sw = computeSellWindow(a.depreciationCliff.daysAway, a.depreciationCliff.projectedDrop / 100);
 
       // Tab filter
@@ -130,7 +131,7 @@ export default function AssetLedgerGrid({
 
       return true;
     });
-  }, [portfolio, activeTab, selectedCategory, searchQuery, soldRecords]);
+  }, [portfolio, activeTab, selectedCategory, searchQuery]);
 
   const visibleAssets = useMemo(
     () => filteredAssets.slice(0, displayLimit),
@@ -332,9 +333,8 @@ export default function AssetLedgerGrid({
                   key={asset.id}
                   asset={asset}
                   isSelling={sellingIds.has(asset.id)}
-                  soldRecord={soldRecords.get(asset.id)}
                   alertPrice={priceAlerts.get(asset.id)}
-                  onSell={onSell}
+                  onMarkSold={onMarkSold}
                   onOpen={onOpen}
                   onSetAlert={onSetAlert}
                   viewType={viewType}

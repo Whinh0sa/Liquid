@@ -18,4 +18,23 @@ export interface Asset {
   currentValue: number;
   depreciationCliff: DepreciationCliff;
   status: AssetStatus;
+  /**
+   * Actual sale price in cents when sold
+   * @minimum 0
+   */
+  soldPrice?: number;
+  /** Marketplace or channel where the asset was sold */
+  soldPlatform?: string;
+  /**
+   * Marketplace fees in cents
+   * @minimum 0
+   */
+  soldFees?: number;
+  /**
+   * Seller shipping cost in cents
+   * @minimum 0
+   */
+  shippingCost?: number;
+  /** ISO-8601 timestamp when the asset was sold */
+  soldAt?: Date;
 }

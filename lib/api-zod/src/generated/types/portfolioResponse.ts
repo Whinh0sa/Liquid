@@ -7,8 +7,10 @@
  */
 import type { Asset } from "./asset";
 import type { PortfolioMetrics } from "./portfolioMetrics";
+import type { RealizedMetrics } from "./realizedMetrics";
 
 export interface PortfolioResponse {
   portfolio: Asset[];
   metrics: PortfolioMetrics;
+  realizedMetrics?: RealizedMetrics;
 }

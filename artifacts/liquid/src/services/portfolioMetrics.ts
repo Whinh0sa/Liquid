@@ -21,6 +21,20 @@ export interface MetricAsset {
     reason?: string;
   };
   status: string;
+  soldPrice?: number;         // in cents
+  soldPlatform?: string;
+  soldFees?: number;          // in cents
+  shippingCost?: number;      // in cents
+  soldAt?: string;
+}
+
+export interface RealizedSummary {
+  count: number;
+  grossProceedsDollars: number;
+  totalFeesDollars: number;
+  totalShippingDollars: number;
+  netProfitDollars: number;
+  depreciationAvoidedDollars: number;
 }
 
 export interface ComputedPortfolioMetrics<T extends MetricAsset = MetricAsset> {
@@ -34,15 +48,32 @@ export interface ComputedPortfolioMetrics<T extends MetricAsset = MetricAsset> {
   cliffCount: number;
   actionableAssets: T[];
   batchSellTargets: T[];
+  realized: RealizedSummary;
 }
 
 /**
- * Computes portfolio metrics from asset list.
+ * Computes net realized profit in cents for a sold asset:
+ *   soldPrice - purchasePrice - soldFees - shippingCost
+ */
+export function computeAssetNetProfitCents(asset: {
+  soldPrice?: number;
+  purchasePrice: number;
+  soldFees?: number;
+  shippingCost?: number;
+}): number {
+  const sale = asset.soldPrice ?? 0;
+  const fees = asset.soldFees ?? 0;
+  const shipping = asset.shippingCost ?? 0;
+  return sale - asset.purchasePrice - fees - shipping;
+}
+
+/**
+ * Computes portfolio metrics from persisted asset list.
+ * Excludes SOLD items from active net worth, at-risk capital, and batch sell targets.
  */
 export function computePortfolioMetrics<T extends MetricAsset = MetricAsset>(
   assets: T[],
   sellingIds: Set<string> = new Set(),
-  soldRecords: Map<string, { saleValue: number; dropAvoided: number }> = new Map(),
 ): ComputedPortfolioMetrics<T> {
   let totalNetWorthCents = 0;
   let totalPurchaseBasisCents = 0;
@@ -52,10 +83,27 @@ export function computePortfolioMetrics<T extends MetricAsset = MetricAsset>(
   let urgentCount = 0;
   let cliffCount = 0;
 
+  let realizedCount = 0;
+  let realizedGrossProceedsCents = 0;
+  let realizedFeesCents = 0;
+  let realizedShippingCents = 0;
+  let realizedNetProfitCents = 0;
+  let realizedDepreciationAvoidedCents = 0;
+
   const actionableAssets: T[] = [];
   const batchSellTargets: T[] = [];
 
   for (const asset of assets) {
+    if (asset.status === "SOLD") {
+      realizedCount++;
+      realizedGrossProceedsCents += asset.soldPrice ?? 0;
+      realizedFeesCents += asset.soldFees ?? 0;
+      realizedShippingCents += asset.shippingCost ?? 0;
+      realizedNetProfitCents += computeAssetNetProfitCents(asset);
+      realizedDepreciationAvoidedCents += asset.depreciationCliff.projectedDrop;
+      continue;
+    }
+
     totalNetWorthCents += asset.currentValue;
     totalPurchaseBasisCents += asset.purchasePrice;
     atRiskTotalCents += asset.depreciationCliff.projectedDrop;
@@ -79,27 +127,30 @@ export function computePortfolioMetrics<T extends MetricAsset = MetricAsset>(
       cliffCount++;
     }
 
-    const isPendingOrSold =
+    const isPendingExit =
       asset.status === "LIQUIDATE" ||
       asset.status === "IN_TRANSIT" ||
-      sellingIds.has(asset.id) ||
-      soldRecords.has(asset.id);
+      sellingIds.has(asset.id);
 
-    if (!isPendingOrSold && (sw.urgency === "WINDOW" || sw.urgency === "URGENT")) {
+    if (!isPendingExit && (sw.urgency === "WINDOW" || sw.urgency === "URGENT")) {
       actionableAssets.push(asset);
       batchSellTargets.push(asset);
     }
   }
 
-  const totalSavedDollars = Array.from(soldRecords.values()).reduce(
-    (sum, r) => sum + r.dropAvoided,
-    0,
-  );
+  const realized: RealizedSummary = {
+    count: realizedCount,
+    grossProceedsDollars: Math.round(realizedGrossProceedsCents) / 100,
+    totalFeesDollars: Math.round(realizedFeesCents) / 100,
+    totalShippingDollars: Math.round(realizedShippingCents) / 100,
+    netProfitDollars: Math.round(realizedNetProfitCents) / 100,
+    depreciationAvoidedDollars: Math.round(realizedDepreciationAvoidedCents) / 100,
+  };
 
   return {
     totalNetWorthDollars: Math.round(totalNetWorthCents / 100),
     totalPurchaseBasisDollars: Math.round(totalPurchaseBasisCents / 100),
-    totalSavedDollars,
+    totalSavedDollars: realized.depreciationAvoidedDollars,
     atRiskTotalDollars: Math.round(atRiskTotalCents / 100),
     dailyDecayRateDollars: Math.round((dailyDecayCents / 100) * 100) / 100,
     windowOpenCount,
@@ -107,5 +158,6 @@ export function computePortfolioMetrics<T extends MetricAsset = MetricAsset>(
     cliffCount,
     actionableAssets,
     batchSellTargets,
+    realized,
   };
 }

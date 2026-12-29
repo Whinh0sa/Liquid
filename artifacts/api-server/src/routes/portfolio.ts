@@ -13,15 +13,16 @@
 // DELETE /api/portfolio/:id/alerts/:alertId → hard-delete an alert
 
 import { Router } from "express";
-import { eq, and, isNull, lte, inArray } from "drizzle-orm";
+import { eq, ne, and, isNull, lte, inArray } from "drizzle-orm";
 import { z } from "zod";
-import {
-  UpdateAssetStatusParams,
-  UpdateAssetStatusBody,
-} from "@workspace/api-zod";
+import { UpdateAssetStatusParams } from "@workspace/api-zod";
 import { assets, priceAlerts, insertAssetSchema } from "@workspace/db/schema";
 import { db } from "../lib/db.js";
 import { requireAuth } from "../middlewares/clerkAuth.js";
+import {
+  computeRealizedMetrics,
+  validateAndBuildStatusUpdate,
+} from "../services/realizedMetrics.js";
 
 const router = Router();
 
@@ -57,6 +58,11 @@ function toApiAsset(row: typeof assets.$inferSelect) {
       reason: row.cliffReason ?? "Market event",
     },
     status: row.status,
+    ...(row.soldPrice !== null ? { soldPrice: row.soldPrice } : {}),
+    ...(row.soldPlatform !== null ? { soldPlatform: row.soldPlatform } : {}),
+    ...(row.soldFees !== null ? { soldFees: row.soldFees } : {}),
+    ...(row.shippingCost !== null ? { shippingCost: row.shippingCost } : {}),
+    ...(row.soldAt !== null ? { soldAt: row.soldAt.toISOString() } : {}),
   };
 }
 
@@ -84,16 +90,22 @@ router.get("/portfolio", async (req, res) => {
 
   const portfolio = rows.map(toApiAsset);
 
-  const totalNetWorth = portfolio.reduce((s, a) => s + a.currentValue, 0) / 100;
+  const activePortfolio = portfolio.filter((a) => a.status !== "SOLD");
+
+  const totalNetWorth =
+    activePortfolio.reduce((s, a) => s + a.currentValue, 0) / 100;
 
   const capitalAtRisk =
-    portfolio
+    activePortfolio
       .filter((a) => a.depreciationCliff.daysAway < 15)
       .reduce((s, a) => s + a.depreciationCliff.projectedDrop, 0) / 100;
+
+  const realizedMetrics = computeRealizedMetrics(rows);
 
   res.json({
     portfolio,
     metrics: { totalNetWorth, capitalAtRisk },
+    realizedMetrics,
     pagination: limit !== undefined ? { limit, offset: offset ?? 0, returned: rows.length } : undefined,
   });
 });
@@ -148,11 +160,19 @@ router.post("/portfolio/sync-pricing", async (req, res) => {
   const userAssets = await db
     .select()
     .from(assets)
-    .where(and(eq(assets.userId, req.auth.dbUserId), isNull(assets.deletedAt)));
+    .where(
+      and(
+        eq(assets.userId, req.auth.dbUserId),
+        isNull(assets.deletedAt),
+        ne(assets.status, "SOLD"),
+      ),
+    );
 
   const syncResults = [];
 
   for (const asset of userAssets) {
+    if (asset.status === "SOLD") continue;
+
     const comps = fetchMarketSoldComps(
       asset.model,
       asset.category,
@@ -192,18 +212,17 @@ router.patch("/portfolio/:id", async (req, res) => {
     return;
   }
 
-  const bodyResult = UpdateAssetStatusBody.safeParse(req.body);
-  if (!bodyResult.success) {
-    res.status(400).json({ error: "Invalid status value" });
+  const updateResult = validateAndBuildStatusUpdate(req.body);
+  if (!updateResult.success) {
+    res.status(400).json({ error: updateResult.error });
     return;
   }
 
   const { id } = paramsResult.data;
-  const { status } = bodyResult.data;
 
   const [updated] = await db
     .update(assets)
-    .set({ status, updatedAt: new Date() })
+    .set(updateResult.data)
     .where(and(eq(assets.id, id), eq(assets.userId, req.auth.dbUserId), isNull(assets.deletedAt)))
     .returning();
 
@@ -212,7 +231,7 @@ router.patch("/portfolio/:id", async (req, res) => {
     return;
   }
 
-  req.log.info({ id, status }, "Asset status updated");
+  req.log.info({ id, status: updateResult.data.status }, "Asset status updated");
   res.json(toApiAsset(updated));
 });
 

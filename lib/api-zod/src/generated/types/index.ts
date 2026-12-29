@@ -13,5 +13,6 @@ export * from "./errorResponse";
 export * from "./healthStatus";
 export * from "./portfolioMetrics";
 export * from "./portfolioResponse";
+export * from "./realizedMetrics";
 export * from "./updateAssetStatusBody";
 export * from "./updateAssetStatusBodyStatus";

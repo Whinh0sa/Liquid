@@ -25,9 +25,11 @@ export type AssetStatus = (typeof AssetStatus)[keyof typeof AssetStatus];
 
 export const AssetStatus = {
   HOLD: "HOLD",
+  LISTED: "LISTED",
   LIQUIDATE: "LIQUIDATE",
   IN_TRANSIT: "IN_TRANSIT",
   ACTION_REQUIRED: "ACTION_REQUIRED",
+  SOLD: "SOLD",
 } as const;
 
 export interface Asset {
@@ -40,18 +42,59 @@ export interface Asset {
   currentValue: number;
   depreciationCliff: DepreciationCliff;
   status: AssetStatus;
+  /**
+   * Actual sale price in cents when sold
+   * @minimum 0
+   */
+  soldPrice?: number;
+  /** Marketplace or channel where the asset was sold */
+  soldPlatform?: string;
+  /**
+   * Marketplace fees in cents
+   * @minimum 0
+   */
+  soldFees?: number;
+  /**
+   * Seller shipping cost in cents
+   * @minimum 0
+   */
+  shippingCost?: number;
+  /** ISO-8601 timestamp when the asset was sold */
+  soldAt?: string;
 }
 
 export interface PortfolioMetrics {
-  /** Total net worth in dollars */
+  /** Total active net worth in dollars (excludes SOLD assets) */
   totalNetWorth: number;
-  /** Capital at risk (cliffs within 15 days) in dollars */
+  /** Capital at risk (active cliffs within 15 days) in dollars */
   capitalAtRisk: number;
+}
+
+/**
+ * Server-computed summary of all persisted SOLD assets
+ */
+export interface RealizedMetrics {
+  /**
+   * Number of sold assets
+   * @minimum 0
+   */
+  count: number;
+  /** Total gross sale proceeds in dollars */
+  grossProceeds: number;
+  /** Total marketplace fees in dollars */
+  totalFees: number;
+  /** Total shipping costs in dollars */
+  totalShipping: number;
+  /** Total realized net profit in dollars (soldPrice - purchasePrice - soldFees - shippingCost) */
+  netProfit: number;
+  /** Total projected cliff drop avoided across sold assets in dollars */
+  depreciationAvoided: number;
 }
 
 export interface PortfolioResponse {
   portfolio: Asset[];
   metrics: PortfolioMetrics;
+  realizedMetrics?: RealizedMetrics;
 }
 
 export type UpdateAssetStatusBodyStatus =
@@ -59,13 +102,37 @@ export type UpdateAssetStatusBodyStatus =
 
 export const UpdateAssetStatusBodyStatus = {
   HOLD: "HOLD",
+  LISTED: "LISTED",
   LIQUIDATE: "LIQUIDATE",
   IN_TRANSIT: "IN_TRANSIT",
   ACTION_REQUIRED: "ACTION_REQUIRED",
+  SOLD: "SOLD",
 } as const;
 
 export interface UpdateAssetStatusBody {
   status: UpdateAssetStatusBodyStatus;
+  /**
+   * Actual sale price in integer cents (required when status is SOLD)
+   * @minimum 0
+   */
+  soldPrice?: number;
+  /**
+   * Marketplace or channel where the asset was sold
+   * @maxLength 120
+   */
+  soldPlatform?: string;
+  /**
+   * Marketplace fees in integer cents (defaults to 0)
+   * @minimum 0
+   */
+  soldFees?: number;
+  /**
+   * Shipping cost in integer cents (defaults to 0)
+   * @minimum 0
+   */
+  shippingCost?: number;
+  /** ISO-8601 timestamp when the sale occurred (defaults to current time) */
+  soldAt?: string;
 }
 
 export interface ErrorResponse {

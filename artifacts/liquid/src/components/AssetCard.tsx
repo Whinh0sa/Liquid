@@ -25,6 +25,7 @@ import { computeSellWindow } from "@/lib/sellWindow";
 import { formatCurrency as fmt } from "@/lib/currency";
 import { URGENCY_PILL } from "@/lib/urgency";
 import AssetImage from "@/components/ui/AssetImage";
+import { computeAssetNetProfitCents } from "@/services/portfolioMetrics";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 export interface AssetCardAsset {
@@ -35,77 +36,115 @@ export interface AssetCardAsset {
   purchasePrice: number;
   depreciationCliff: { daysAway: number; projectedDrop: number; reason: string };
   status: string;
+  soldPrice?: number;
+  soldPlatform?: string;
+  soldFees?: number;
+  shippingCost?: number;
+  soldAt?: string;
 }
 
-// ─── RecoveryCard (shown post-sell) ──────────────────────────────────────────
+// ─── RecoveryCard (shown post-sell / exited) ─────────────────────────────────
 function RecoveryCard({
   asset,
-  soldRecord,
+  onOpen,
 }: {
   asset: AssetCardAsset;
-  soldRecord?: { saleValue: number; dropAvoided: number; soldAt: number };
+  onOpen: (asset: AssetCardAsset) => void;
 }) {
-  const saleValue = soldRecord?.saleValue ?? asset.currentValue / 100;
-  const dropAvoided = soldRecord?.dropAvoided ?? asset.depreciationCliff.projectedDrop / 100;
-  const wouldBeWorth = Math.max(saleValue - dropAvoided, 0);
-  const barPct = saleValue > 0 ? Math.round((wouldBeWorth / saleValue) * 100) : 0;
+  const isPersistedSold = asset.status === "SOLD";
+  const saleValue = (isPersistedSold && asset.soldPrice !== undefined ? asset.soldPrice : asset.currentValue) / 100;
+  const purchaseValue = asset.purchasePrice / 100;
+  const feesDollars = (asset.soldFees ?? 0) / 100;
+  const shippingDollars = (asset.shippingCost ?? 0) / 100;
+  const netProfitDollars = isPersistedSold
+    ? computeAssetNetProfitCents(asset) / 100
+    : saleValue - purchaseValue;
+  const dropAvoided = asset.depreciationCliff.projectedDrop / 100;
+  const soldDateLabel = asset.soldAt
+    ? new Date(asset.soldAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+    : null;
+
+  const statusBadgeLabel =
+    asset.status === "SOLD"
+      ? "SOLD"
+      : asset.status === "IN_TRANSIT"
+        ? "IN TRANSIT"
+        : "LIQUIDATING";
 
   return (
     <motion.div
       layout
       initial={{ opacity: 0, scale: 0.98 }}
       animate={{ opacity: 1, scale: 1 }}
-      className="rounded-2xl border border-emerald-200/90 dark:border-emerald-800/60 bg-gradient-to-b from-emerald-50/40 to-white dark:from-emerald-950/20 dark:to-[#131722] p-5 flex flex-col gap-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:shadow-none"
+      onClick={() => onOpen(asset)}
+      data-testid={`sold-asset-card-${asset.id}`}
+      className="rounded-2xl border border-emerald-200/90 dark:border-emerald-800/60 bg-gradient-to-b from-emerald-50/40 to-white dark:from-emerald-950/20 dark:to-[#131722] p-5 flex flex-col gap-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:shadow-none cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors"
     >
       <div className="flex items-start justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mb-0.5">
             {asset.category}
+            {asset.soldPlatform ? ` · ${asset.soldPlatform}` : ""}
           </span>
-          <h3 className="font-semibold text-slate-900 text-sm leading-tight">{asset.model}</h3>
+          <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm leading-tight truncate">
+            {asset.model}
+          </h3>
         </div>
-        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">
+        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shrink-0">
           <CheckCircle className="w-3 h-3" />
-          PROTECTED
+          {statusBadgeLabel}
         </span>
       </div>
 
       <div className="flex items-end justify-between gap-2 pt-1">
         <div>
-          <span className="text-[10px] font-medium text-slate-500 uppercase tracking-wider block mb-0.5">
-            Realized Recovery
+          <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-0.5">
+            {isPersistedSold ? "Actual Sale Price" : "Estimated Exit"}
           </span>
-          <span className="font-poppins font-bold text-2xl text-emerald-600">{fmt(saleValue)}</span>
+          <span className="font-poppins font-bold text-2xl text-emerald-600 dark:text-emerald-400">
+            {fmt(saleValue)}
+          </span>
         </div>
         <div className="text-right">
           <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block mb-0.5">
-            Market If Kept
+            Net Realized Profit
           </span>
-          <span className="font-poppins font-semibold text-base text-rose-400 line-through">
-            {fmt(wouldBeWorth)}
+          <span
+            className={`font-poppins font-bold text-base ${
+              netProfitDollars >= 0
+                ? "text-emerald-600 dark:text-emerald-400"
+                : "text-rose-600 dark:text-rose-400"
+            }`}
+          >
+            {netProfitDollars >= 0 ? "+" : "−"}
+            {fmt(Math.abs(netProfitDollars))}
           </span>
         </div>
       </div>
 
-      <div className="space-y-1">
-        <div className="h-2 bg-rose-100 rounded-full overflow-hidden">
-          <div
-            className="h-full rounded-full bg-emerald-500 transition-all duration-700"
-            style={{ width: `${Math.max(barPct, 6)}%` }}
-          />
+      <div className="grid grid-cols-3 gap-2 text-[11px] rounded-xl bg-slate-50/80 dark:bg-[#1A1F2E]/70 border border-slate-100 dark:border-slate-800 p-2.5">
+        <div>
+          <span className="text-[10px] text-slate-400 block">Cost Basis</span>
+          <span className="font-semibold text-slate-700 dark:text-slate-200">{fmt(purchaseValue)}</span>
         </div>
-        <div className="flex justify-between text-[10px] font-medium text-slate-500">
-          <span>Protected: {fmt(saleValue)}</span>
-          <span className="text-rose-600">Dropped: {fmt(wouldBeWorth)}</span>
+        <div>
+          <span className="text-[10px] text-slate-400 block">Fees</span>
+          <span className="font-semibold text-slate-700 dark:text-slate-200">{fmt(feesDollars)}</span>
+        </div>
+        <div>
+          <span className="text-[10px] text-slate-400 block">Shipping</span>
+          <span className="font-semibold text-slate-700 dark:text-slate-200">{fmt(shippingDollars)}</span>
         </div>
       </div>
 
-      <div className="flex items-center justify-between pt-2 border-t border-emerald-100/80 mt-auto">
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100/70 text-emerald-800 text-xs font-bold">
-          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-          <span>+{fmt(dropAvoided)} saved from cliff</span>
+      <div className="flex items-center justify-between pt-2 border-t border-emerald-100/80 dark:border-emerald-900/40 mt-auto">
+        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100/70 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 text-xs font-bold">
+          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+          <span>+{fmt(dropAvoided)} cliff avoided</span>
         </div>
-        <span className="text-[11px] text-slate-400 font-medium">Exit complete</span>
+        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+          {soldDateLabel ? soldDateLabel : "Click to edit"}
+        </span>
       </div>
     </motion.div>
   );
@@ -115,18 +154,16 @@ function RecoveryCard({
 export default function AssetCard({
   asset,
   isSelling,
-  soldRecord,
   alertPrice,
-  onSell,
+  onMarkSold,
   onOpen,
   onSetAlert,
   viewType = "tiles",
 }: {
   asset: AssetCardAsset;
   isSelling: boolean;
-  soldRecord?: { saleValue: number; dropAvoided: number; soldAt: number };
   alertPrice?: number;
-  onSell: (id: string) => void;
+  onMarkSold: (asset: AssetCardAsset) => void;
   onOpen: (asset: AssetCardAsset) => void;
   onSetAlert: (id: string, price: number | null) => void;
   viewType?: "tiles" | "list";
@@ -138,9 +175,13 @@ export default function AssetCard({
   const purchase = asset.purchasePrice / 100;
   const pnl = purchase > 0 ? ((current - purchase) / purchase) * 100 : 0;
   const cliff = asset.depreciationCliff;
-  const isSold = asset.status === "LIQUIDATE" || asset.status === "IN_TRANSIT";
+  const isExited =
+    asset.status === "SOLD" ||
+    asset.status === "LIQUIDATE" ||
+    asset.status === "IN_TRANSIT";
+  const isListed = asset.status === "LISTED";
 
-  if (isSelling || isSold) return <RecoveryCard asset={asset} soldRecord={soldRecord} />;
+  if (isSelling || isExited) return <RecoveryCard asset={asset} onOpen={onOpen} />;
 
   const sellWindow = computeSellWindow(cliff.daysAway, cliff.projectedDrop / 100);
   const urgencyPill = URGENCY_PILL[sellWindow.urgency];
@@ -266,6 +307,11 @@ export default function AssetCard({
               >
                 {urgencyPill.label}
               </span>
+              {isListed && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800">
+                  Listed
+                </span>
+              )}
             </div>
             <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm leading-tight group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors truncate">
               {asset.model}
@@ -303,12 +349,12 @@ export default function AssetCard({
           <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
-              aria-label={`Sell ${asset.model} now`}
-              onClick={() => onSell(asset.id)}
+              aria-label={`Mark ${asset.model} as sold`}
+              onClick={() => onMarkSold(asset)}
               className="h-8 px-3 rounded-xl text-xs font-bold text-white transition-all hover:opacity-90"
               style={{ backgroundColor: "#059669" }}
             >
-              Sell Now
+              Mark as Sold
             </button>
             <button
               type="button"
@@ -343,7 +389,12 @@ export default function AssetCard({
           aspectRatio="hero"
           className="h-full group-hover:scale-105 transition-transform duration-300"
         />
-        <div className="absolute top-2.5 right-2.5 z-10">
+        <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
+          {isListed && (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border shadow-xs backdrop-blur-xs whitespace-nowrap bg-purple-50 text-purple-700 border-purple-200">
+              Listed
+            </span>
+          )}
           <span
             className="text-[10px] font-bold px-2 py-0.5 rounded-full border shadow-xs backdrop-blur-xs whitespace-nowrap"
             style={{
@@ -403,12 +454,12 @@ export default function AssetCard({
       <div className="flex gap-2 pt-1" onClick={(e) => e.stopPropagation()}>
         <button
           type="button"
-          aria-label={`Sell ${asset.model} now`}
-          onClick={() => onSell(asset.id)}
+          aria-label={`Mark ${asset.model} as sold`}
+          onClick={() => onMarkSold(asset)}
           className="flex-1 h-8 rounded-xl text-xs font-bold text-white transition-all hover:opacity-90"
           style={{ backgroundColor: "#059669" }}
         >
-          Sell Now
+          Mark as Sold
         </button>
         <button
           type="button"

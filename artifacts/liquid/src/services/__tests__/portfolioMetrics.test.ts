@@ -69,4 +69,43 @@ describe("portfolioMetrics service", () => {
     expect(result.batchSellTargets.length).toBe(1);
     expect(result.batchSellTargets[0].id).toBe("2");
   });
+
+  it("excludes SOLD assets from active net worth, at-risk capital, and batch targets while computing realized profit", () => {
+    const mockAssets: MetricAsset[] = [
+      {
+        id: "active-1",
+        currentValue: 80000, // $800
+        purchasePrice: 100000,
+        depreciationCliff: { daysAway: 5, projectedDrop: 12000, reason: "Keynote" },
+        status: "HOLD",
+      },
+      {
+        id: "sold-1",
+        currentValue: 60000, // should NOT be counted in active net worth
+        purchasePrice: 50000, // $500 basis
+        depreciationCliff: { daysAway: 3, projectedDrop: 15000, reason: "Launch" },
+        status: "SOLD",
+        soldPrice: 70000, // $700 actual sale
+        soldPlatform: "eBay",
+        soldFees: 7000, // $70 fees
+        shippingCost: 1500, // $15 shipping
+        soldAt: "2026-12-20T12:00:00.000Z",
+      },
+    ];
+
+    const result = computePortfolioMetrics(mockAssets);
+
+    expect(result.totalNetWorthDollars).toBe(800);
+    expect(result.atRiskTotalDollars).toBe(120);
+    expect(result.batchSellTargets.map((a) => a.id)).toEqual(["active-1"]);
+    expect(result.realized).toEqual({
+      count: 1,
+      grossProceedsDollars: 700,
+      totalFeesDollars: 70,
+      totalShippingDollars: 15,
+      netProfitDollars: 115, // 700 - 500 - 70 - 15
+      depreciationAvoidedDollars: 150,
+    });
+    expect(result.totalSavedDollars).toBe(150);
+  });
 });
