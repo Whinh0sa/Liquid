@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback } from "react";
 import { formatCurrency } from "@/lib/currency";
 import { motion, AnimatePresence } from "framer-motion";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useGetPortfolio,
   getGetPortfolioQueryKey,
@@ -38,6 +38,11 @@ import EmptyPortfolio from "@/components/EmptyPortfolio";
 import { computeSellWindow } from "@/lib/sellWindow";
 import { computePortfolioHealth } from "@/lib/portfolioHealth";
 import { computePortfolioMetrics } from "@/services/portfolioMetrics";
+import {
+  fetchMarketCatalysts,
+  formatSourceName,
+  formatUpdatedTime,
+} from "@/lib/marketApi";
 
 import { useToast } from "@/hooks/use-toast";
 
@@ -50,14 +55,6 @@ interface PortfolioAsset {
   depreciationCliff: { daysAway: number; projectedDrop: number; reason: string };
   status: string;
 }
-
-const RELEASE_EVENTS = [
-  { id: 1, daysAway: 12, title: "Apple iPhone 16 Series", affects: "iPhone 14 Pro - 256GB", impact: -20, severity: "critical" as const },
-  { id: 2, daysAway: 38, title: "Sony A7R VI Announcement", affects: "Sony A7IV Body", impact: -15, severity: "high" as const },
-  { id: 3, daysAway: 117, title: "Sony WH-1000XM6 Launch", affects: "Sony WH-1000XM5", impact: -18, severity: "high" as const },
-  { id: 4, daysAway: 129, title: "iPad Pro M5 Event", affects: "iPad Pro M4", impact: -12, severity: "medium" as const },
-  { id: 5, daysAway: 180, title: "MacBook Pro M4 Refresh", affects: "MacBook Pro M2", impact: -8, severity: "low" as const },
-];
 
 export default function Home() {
   const queryClient = useQueryClient();
@@ -96,6 +93,18 @@ export default function Home() {
   const { data, isLoading } = usePortfolio();
 
   const portfolio = (data?.portfolio ?? []) as PortfolioAsset[];
+  const portfolioKey = useMemo(
+    () => portfolio.map((a) => `${a.id}:${a.model}`).join("|"),
+    [portfolio],
+  );
+  const { data: catalystData, isLoading: isLoadingCatalysts } = useQuery({
+    queryKey: ["market-catalysts", portfolioKey],
+    queryFn: () => fetchMarketCatalysts(portfolio),
+    enabled: !isLoading,
+    staleTime: 5 * 60 * 1000,
+    retry: 0,
+  });
+  const matchedCatalysts = catalystData?.catalysts ?? [];
   const portfolioById = useMemo(() => new Map(portfolio.map((a) => [a.id, a])), [portfolio]);
   const metrics = data?.metrics;
   const displayedNetWorth = optimisticNetWorth !== null ? optimisticNetWorth : metrics?.totalNetWorth ?? 0;
@@ -444,12 +453,23 @@ export default function Home() {
 
       {/* ── Upcoming Manufacturer Catalysts ──────────────────────────────── */}
       {!isLoading && (
-        <section className="bg-white dark:bg-[#131722] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:shadow-none">
-          <div className="flex items-center justify-between mb-4 pb-2 border-b border-slate-100 dark:border-slate-800">
-            <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
-              <CalendarDays className="w-4 h-4 text-slate-500" />
-              Market Catalyst Calendar (Hardware Refreshes)
-            </h3>
+        <section
+          data-testid="market-catalysts-section"
+          className="bg-white dark:bg-[#131722] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:shadow-none"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
+                <CalendarDays className="w-4 h-4 text-slate-500" />
+                Market Catalyst Calendar (Matched to Your Holdings)
+              </h3>
+              {catalystData && (
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-100 dark:bg-[#1A1F2E] text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                  {formatSourceName(catalystData.dataSource)}
+                  {catalystData.isEstimated ? " · Estimated" : ""} · {formatUpdatedTime(catalystData.updatedAt)}
+                </span>
+              )}
+            </div>
             <Link
               href="/alerts"
               className="text-xs font-semibold text-purple-700 dark:text-purple-400 hover:text-purple-900 dark:hover:text-purple-300 flex items-center gap-1 transition-colors"
@@ -458,46 +478,69 @@ export default function Home() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {RELEASE_EVENTS.slice(0, 3).map((event) => {
-              const sevBadge =
-                event.severity === "critical"
-                  ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
-                  : event.severity === "high"
-                  ? "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800"
-                  : "bg-slate-100 dark:bg-[#23283A] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700";
-
-              return (
+          {isLoadingCatalysts ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {[0, 1, 2].map((i) => (
                 <div
-                  key={event.id}
-                  className="flex items-center gap-3 p-3 rounded-xl border border-slate-100 dark:border-slate-800/80 bg-slate-50/40 dark:bg-[#1A1F2E]/60 hover:bg-slate-50 dark:hover:bg-[#1A1F2E] transition-colors"
-                >
-                  <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-[#0B0D13] border border-slate-200/80 dark:border-slate-800 flex flex-col items-center justify-center shrink-0">
-                    <span className="font-poppins font-bold text-base text-slate-900 dark:text-slate-100 leading-none">
-                      {event.daysAway}
-                    </span>
-                    <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-wide mt-0.5">
-                      days
-                    </span>
-                  </div>
+                  key={i}
+                  className="h-20 rounded-xl bg-slate-100 dark:bg-[#1A1F2E] animate-pulse"
+                />
+              ))}
+            </div>
+          ) : matchedCatalysts.length === 0 ? (
+            <div
+              data-testid="market-catalysts-empty"
+              className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#1A1F2E]/40 p-5 text-center"
+            >
+              <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                No upcoming release catalysts match your current holdings.
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                When a tracked product family has an upcoming hardware refresh or keynote, it will appear here automatically.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {matchedCatalysts.slice(0, 3).map((event) => {
+                const sevBadge =
+                  event.severity === "critical"
+                    ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
+                    : event.severity === "high"
+                    ? "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+                    : "bg-slate-100 dark:bg-[#23283A] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700";
 
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{event.title}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                      Affects: <span className="font-medium text-slate-700 dark:text-slate-300">{event.affects}</span>
-                    </p>
-                  </div>
+                return (
+                  <div
+                    key={event.id}
+                    className="flex items-center gap-3 p-3 rounded-xl border border-slate-100 dark:border-slate-800/80 bg-slate-50/40 dark:bg-[#1A1F2E]/60 hover:bg-slate-50 dark:hover:bg-[#1A1F2E] transition-colors"
+                  >
+                    <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-[#0B0D13] border border-slate-200/80 dark:border-slate-800 flex flex-col items-center justify-center shrink-0">
+                      <span className="font-poppins font-bold text-base text-slate-900 dark:text-slate-100 leading-none">
+                        {event.daysAway}
+                      </span>
+                      <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-wide mt-0.5">
+                        days
+                      </span>
+                    </div>
 
-                  <div className="text-right shrink-0">
-                    <span className="text-xs font-bold text-rose-600 block">{event.impact}%</span>
-                    <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full border ${sevBadge}`}>
-                      {event.severity}
-                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{event.title}</p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        Affects: <span className="font-medium text-slate-700 dark:text-slate-300">{event.affects}</span>
+                      </p>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <span className="text-xs font-bold text-rose-600 block">{event.impactPercent}%</span>
+                      <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full border ${sevBadge}`}>
+                        {event.severity}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </section>
       )}
 
@@ -548,6 +591,10 @@ export default function Home() {
       <SpatialScanModal
         open={showSpatialModal}
         onOpenChange={setShowSpatialModal}
+        onManualAdd={() => {
+          setShowSpatialModal(false);
+          setShowAddModal(true);
+        }}
         onCommitted={() => {
           setDrawerAsset(null);
         }}

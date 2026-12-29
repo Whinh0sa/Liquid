@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence, type Easing } from "framer-motion";
 import {
   TrendingDown,
@@ -20,6 +21,8 @@ import {
   X,
 } from "lucide-react";
 import { SignedIn, SignedOut, SignInButton } from "@clerk/clerk-react";
+import { formatCurrency, formatCurrencyWhole } from "@/lib/currency";
+import { fetchConnectedFeeds } from "@/lib/marketApi";
 
 // ─── Fade-up animation variant (reused across sections) ──────────────────────
 const fadeUp = {
@@ -39,8 +42,8 @@ const VALUE_PROPS = [
     kpiLabel: "Year 1 curve",
     asset: "Consumer Tech",
     title: "Depreciation Velocity",
-    body: "Live secondary market decay curves across eBay, Back Market, and Swappa. Know current liquidation floor before holding cost compounds.",
-    badge: "Live indexing",
+    body: "Secondary market decay models backed by eBay, Swappa, StockX, and Chrono24 adapters with explicit source and freshness tags.",
+    badge: "Provenance tagged",
     badgeColor: "#7C3AED",
   },
   {
@@ -48,17 +51,17 @@ const VALUE_PROPS = [
     kpiLabel: "Average window",
     asset: "Optimal Sell Windows",
     title: "Pre-Cliff Liquidation",
-    body: "Algorithmic alert vectors trigger 14 days before successor hardware launches crush secondary demand. Exit at the cycle peak.",
-    badge: "Predictive",
+    body: "Release catalyst matching flags upcoming hardware refreshes tied directly to the assets in your portfolio before resale spreads widen.",
+    badge: "Portfolio matched",
     badgeColor: "#059669",
   },
   {
-    kpi: "1-Click",
-    kpiLabel: "Execution",
-    asset: "Cross-Market Routing",
+    kpi: "3",
+    kpiLabel: "Platform drafts",
+    asset: "Exit Listing Prep",
     title: "Condition-Adjusted Exit",
-    body: "Automated route dispatch across Chrono24, StockX, and eBay with grade-calibrated pricing, pre-filled manifests, and platform fee netting.",
-    badge: "Zero friction",
+    body: "Generate condition-calibrated exit listing drafts with net fee estimates for eBay, Swappa, and local marketplaces.",
+    badge: "Ready to post",
     badgeColor: "#D97706",
   },
 ];
@@ -67,22 +70,22 @@ const HOW_IT_WORKS = [
   {
     step: "01",
     title: "Ingest",
-    body: "Add any high-value physical asset — electronics, watches, sneakers, luxury bags.",
+    body: "Add high-value physical assets with catalog-assisted baseline matching or custom asset defaults.",
   },
   {
     step: "02",
     title: "Monitor",
-    body: "Liquid tracks live market prices and upcoming release events that affect your value.",
+    body: "Track portfolio valuations, category liquidity, and upcoming release catalysts matched to your holdings.",
   },
   {
     step: "03",
     title: "Alert",
-    body: "Get notified the moment your optimal sell window opens — before the market moves.",
+    body: "Set target price floor thresholds and review triggered alerts and sell windows inside your dashboard.",
   },
   {
     step: "04",
-    title: "Liquidate",
-    body: "One click to list. Condition-adjusted price. Right platform. Maximum recovery.",
+    title: "Exit",
+    body: "Mark items for liquidation and generate condition-adjusted listing drafts for external marketplaces.",
   },
 ];
 
@@ -95,9 +98,9 @@ const ASSET_CATEGORIES = [
 ];
 
 const PROOF_STATS = [
-  { value: "£240",   label: "avg saved per iPhone sale" },
-  { value: "14 days", label: "average optimal sell window" },
-  { value: "3×",     label: "more recovery vs holding" },
+  { value: formatCurrencyWhole(240), label: "est. saved per early upgrade" },
+  { value: "14 days",                label: "target pre-cliff sell window" },
+  { value: "4",                      label: "supported market adapters" },
 ];
 
 // ─── Landing NavBar ───────────────────────────────────────────────────────────
@@ -228,6 +231,20 @@ function LandingNav() {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 export default function Landing() {
+  const { data: feedStatus } = useQuery({
+    queryKey: ["market-feeds-summary"],
+    queryFn: fetchConnectedFeeds,
+    staleTime: 5 * 60 * 1000,
+    retry: 0,
+  });
+
+  const activeFeeds = feedStatus?.activeFeedCount ?? 0;
+  const totalAdapters = feedStatus?.totalAdapterCount ?? 4;
+  const feedBadgeText =
+    activeFeeds > 0
+      ? `${activeFeeds} OF ${totalAdapters} MARKET FEEDS LIVE`
+      : `${totalAdapters} MARKET ADAPTERS · ESTIMATED MODE`;
+
   return (
     <div className="min-h-[100dvh] bg-white text-gray-900 flex flex-col font-sans" style={{ fontFamily: "'Inter', sans-serif" }}>
       <LandingNav />
@@ -357,9 +374,20 @@ export default function Landing() {
               <span className="ml-2 font-mono text-[11px] text-gray-400">liquid.terminal // live-depreciation-engine</span>
             </div>
             <div className="flex items-center gap-3">
-              <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                42 EXCHANGE FEEDS LIVE
+              <span
+                data-testid="landing-feed-status-badge"
+                className={`text-[10px] font-mono px-2 py-0.5 rounded border flex items-center gap-1.5 ${
+                  activeFeeds > 0
+                    ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/20"
+                    : "text-amber-300 bg-amber-500/10 border-amber-500/20"
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    activeFeeds > 0 ? "bg-emerald-400 animate-pulse" : "bg-amber-400"
+                  }`}
+                />
+                {feedBadgeText}
               </span>
             </div>
           </div>
@@ -375,8 +403,8 @@ export default function Landing() {
             <div className="absolute bottom-4 left-4 right-4 p-4 rounded-xl bg-[#0B0D13]/90 backdrop-blur-md border border-white/10 flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 <div>
-                  <p className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Total Monitored Value</p>
-                  <p className="text-xl font-mono font-bold text-white">£24,840.00</p>
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Sample Monitored Portfolio (USD)</p>
+                  <p className="text-xl font-mono font-bold text-white">{formatCurrency(24840)}</p>
                 </div>
                 <div className="h-8 w-px bg-white/10 hidden sm:block" />
                 <div className="hidden sm:block">
@@ -419,7 +447,7 @@ export default function Landing() {
             </h2>
           </div>
           <p className="text-sm text-gray-500 max-w-sm font-sans leading-relaxed">
-            Direct telemetry from 40+ secondary exchange feeds. Every physical asset has a live spread and a terminal exit date.
+            Pluggable adapters for eBay, Swappa, StockX, and Chrono24 with response caching and clearly badged estimated fallbacks.
           </p>
         </div>
 
@@ -459,8 +487,8 @@ export default function Landing() {
               </div>
 
               <div className="mt-8 pt-4 border-t border-gray-50 flex items-center justify-between text-xs text-gray-400 font-mono">
-                <span>0.00% manual entry</span>
-                <span className="text-[#7C3AED]">Automated feed →</span>
+                <span>Catalog-assisted entry</span>
+                <span className="text-[#7C3AED]">Source-tagged →</span>
               </div>
             </motion.div>
           ))}
@@ -566,12 +594,12 @@ export default function Landing() {
               {/* Header */}
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Portfolio Value</p>
-                  <p className="font-poppins font-bold text-3xl text-gray-900 mt-0.5">£24,840</p>
+                  <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Sample Portfolio Value</p>
+                  <p className="font-poppins font-bold text-3xl text-gray-900 mt-0.5">{formatCurrencyWhole(24840)}</p>
                 </div>
                 <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold" style={{ backgroundColor: "rgba(5,150,105,0.1)", color: "#059669" }}>
                   <BarChart2 className="w-3.5 h-3.5" />
-                  +£1,240 protected
+                  +{formatCurrencyWhole(1240)} protected
                 </div>
               </div>
               {/* Asset rows with authentic imagery */}
@@ -583,7 +611,7 @@ export default function Landing() {
                   tag: "Sell now", 
                   tagColor: "#059669", 
                   tagBg: "#ECFDF5", 
-                  value: "£840", 
+                  value: formatCurrencyWhole(840), 
                   pct: "-12%", 
                   pctColor: "#DC2626" 
                 },
@@ -594,7 +622,7 @@ export default function Landing() {
                   tag: "Planned hold", 
                   tagColor: "#475569", 
                   tagBg: "#F1F5F9", 
-                  value: "£9,200", 
+                  value: formatCurrencyWhole(9200), 
                   pct: "+4%", 
                   pctColor: "#059669" 
                 },
@@ -605,7 +633,7 @@ export default function Landing() {
                   tag: "Urgent cliff", 
                   tagColor: "#D97706", 
                   tagBg: "#FFFBEB", 
-                  value: "£620", 
+                  value: formatCurrencyWhole(620), 
                   pct: "-8%", 
                   pctColor: "#DC2626" 
                 },
@@ -680,15 +708,15 @@ export default function Landing() {
             {[
               {
                 q: "How does Liquid track asset depreciation?",
-                a: "Liquid integrates with leading secondary market APIs (like eBay, StockX, and Chrono24) to monitor real-time sold listings and price trends for your specific assets."
+                a: "Liquid supports pluggable secondary-market adapters for eBay, Swappa, StockX, and Chrono24 with response caching. Whenever live feeds are unavailable, valuations and demand scores degrade gracefully to clearly badged estimated baselines."
               },
               {
                 q: "Is Liquid free to use?",
                 a: "Yes, Liquid is free forever for tracking all supported consumer electronics. Premium features for luxury goods and advanced analytics are available on our Pro plan."
               },
               {
-                q: "Can I get automated alerts?",
-                a: "Absolutely. You can set alert thresholds based on market price drops, and Liquid will push notifications via our mobile app, desktop, or email."
+                q: "How do price alerts and release catalysts work?",
+                a: "You can set target price floor thresholds on any tracked asset and monitor triggered alerts alongside upcoming hardware release catalysts matched to your holdings directly inside the Liquid dashboard and Alerts view."
               }
             ].map(({ q, a }) => (
               <motion.div

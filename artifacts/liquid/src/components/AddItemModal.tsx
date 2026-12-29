@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Dialog,
@@ -27,12 +27,13 @@ import {
   Clock,
   ShieldCheck,
 } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getGetPortfolioQueryKey, customFetch } from "@workspace/api-client-react";
 import AssetImage from "@/components/ui/AssetImage";
 import { formatCurrencyWhole } from "@/lib/currency";
 import { useToast } from "@/hooks/use-toast";
 import { isDemoMode, addDemoAsset } from "@/lib/demoData";
+import { fetchCatalogMatch, formatSourceName } from "@/lib/marketApi";
 
 interface AddItemModalProps {
   open: boolean;
@@ -102,6 +103,24 @@ export default function AddItemModal({ open, onOpenChange }: AddItemModalProps) 
   const [cliffDays, setCliffDays] = useState(14);
   const [cliffReason, setCliffReason] = useState("Hardware Keynote Expected");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [debouncedQuery, setDebouncedQuery] = useState({ make: "Apple", model: "iPhone 15 Pro Max", category: "TECH" as AssetCategoryKey });
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedQuery({ make: make.trim(), model: model.trim(), category });
+    }, 200);
+    return () => clearTimeout(t);
+  }, [make, model, category]);
+
+  const { data: catalogMatch, isFetching: isMatchingCatalog } = useQuery({
+    queryKey: ["catalog-match", debouncedQuery.make, debouncedQuery.model, debouncedQuery.category],
+    queryFn: () => fetchCatalogMatch(debouncedQuery.make, debouncedQuery.model, debouncedQuery.category),
+    enabled: open && debouncedQuery.model.length > 0,
+    staleTime: 5 * 60 * 1000,
+    retry: 0,
+  });
+
+  const isCatalogMatched = Boolean(catalogMatch?.matched && catalogMatch.item);
 
   const selectedCatMeta = CATEGORIES.find((c) => c.id === category) || CATEGORIES[0];
   const dropRate = selectedCatMeta.defaultDropRate;
@@ -405,17 +424,41 @@ export default function AddItemModal({ open, onOpenChange }: AddItemModalProps) 
                     />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-mono font-bold uppercase text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3" />
-                        Live Matched Asset
-                      </span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {isMatchingCatalog ? (
+                        <span className="text-[10px] font-mono font-semibold uppercase text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                          Checking Catalog...
+                        </span>
+                      ) : isCatalogMatched && catalogMatch?.item ? (
+                        <>
+                          <span
+                            data-testid="badge-catalog-matched"
+                            className="text-[10px] font-mono font-bold uppercase text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800 flex items-center gap-1"
+                          >
+                            <CheckCircle2 className="w-3 h-3" />
+                            Catalog Matched
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
+                            {formatSourceName(catalogMatch.dataSource)}
+                          </span>
+                        </>
+                      ) : (
+                        <span
+                          data-testid="badge-custom-asset"
+                          className="text-[10px] font-mono font-bold uppercase text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-800 flex items-center gap-1"
+                        >
+                          <Info className="w-3 h-3" />
+                          Custom Asset
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 mt-1 truncate">
                       {make} {model} {storageCapacity ? `(${storageCapacity})` : ""}
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                      Base category risk profile: {(dropRate * 100).toFixed(0)}% drop on release.
+                      {isCatalogMatched && catalogMatch?.item
+                        ? `Baseline resale: ${formatCurrencyWhole(catalogMatch.item.baselineResaleCents / 100)} · ${(catalogMatch.item.defaultDropRate * 100).toFixed(0)}% release cliff risk.`
+                        : `Estimated category defaults: ${(dropRate * 100).toFixed(0)}% drop on release.`}
                     </p>
                   </div>
                 </div>

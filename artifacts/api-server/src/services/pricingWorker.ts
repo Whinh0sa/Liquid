@@ -1,20 +1,20 @@
 // ─── Liquid — Secondary Resale Pricing Worker ────────────────────────────────
 //
-// Simulates / connects real-time sold comp aggregation across:
-//   - eBay Sold Comps (electronics, cameras, tech)
-//   - Swappa Verified Transactions (smartphones, tablets, laptops)
-//   - StockX Secondary Resale (sneakers, streetwear, GPUs)
-//   - Chrono24 Transaction Index (luxury horology)
-//
-// Calculates market delta drift, evaluates active price alerts, and updates
-// valuations.
+// Coordinates secondary resale comp aggregation through the pluggable
+// marketIntelligence service (eBay, Swappa, StockX, Chrono24) with response
+// caching, request timeouts, rate-limit budgets, and explicit provenance
+// metadata (`live`, `cached`, or `estimated`).
 
-export interface MarketComp {
-  source: "eBay" | "Swappa" | "StockX" | "Chrono24";
-  soldPriceCents: number;
-  condition: string;
-  soldAt: string;
-}
+import {
+  buildEstimatedComps,
+  fetchMarketIntelligenceComps,
+  normalizeCategoryKey,
+  type DataFreshness,
+  type MarketComp,
+  type MarketCompsResult,
+} from "./marketIntelligence.js";
+
+export type { DataFreshness, MarketComp, MarketCompsResult };
 
 export interface PricingSyncResult {
   assetId: string;
@@ -25,68 +25,34 @@ export interface PricingSyncResult {
   deltaPercent: number;
   comps: MarketComp[];
   alertsTriggered: number;
+  dataSource: string;
+  freshness: DataFreshness;
+  isEstimated: boolean;
+  updatedAt: string;
 }
 
 /**
- * Derives dynamic secondary market sold comps based on asset category, model, and baseline value.
+ * Queries configured secondary-market provider adapters with caching and
+ * graceful degradation to cached snapshots or explicitly tagged estimates.
  */
-export function fetchMarketSoldComps(
+export async function fetchMarketSoldCompsWithProvenance(
   model: string,
   category: string,
   currentCents: number,
+): Promise<MarketCompsResult> {
+  return fetchMarketIntelligenceComps(model, category, currentCents);
+}
+
+/**
+ * Synchronous heuristic fallback comps for callers that cannot await live
+ * provider adapters. Prefer `fetchMarketSoldCompsWithProvenance` for API routes.
+ */
+export function fetchMarketSoldComps(
+  _model: string,
+  category: string,
+  currentCents: number,
 ): MarketComp[] {
-  const cat = (category || "TECH").toUpperCase();
-  const now = new Date();
-
-  if (cat === "WATCH") {
-    return [
-      {
-        source: "Chrono24",
-        soldPriceCents: Math.round(currentCents * 1.02),
-        condition: "Mint / Full Set",
-        soldAt: new Date(now.getTime() - 86400000 * 2).toISOString(),
-      },
-      {
-        source: "eBay",
-        soldPriceCents: Math.round(currentCents * 0.97),
-        condition: "Pre-owned Authenticated",
-        soldAt: new Date(now.getTime() - 86400000 * 5).toISOString(),
-      },
-    ];
-  }
-
-  if (cat === "SNEAKER") {
-    return [
-      {
-        source: "StockX",
-        soldPriceCents: Math.round(currentCents * 1.04),
-        condition: "Deadstock Brand New",
-        soldAt: new Date(now.getTime() - 86400000 * 1).toISOString(),
-      },
-      {
-        source: "eBay",
-        soldPriceCents: Math.round(currentCents * 0.96),
-        condition: "VNDS with Box",
-        soldAt: new Date(now.getTime() - 86400000 * 4).toISOString(),
-      },
-    ];
-  }
-
-  // Default Hardware / Tech / Audio / Camera / Gaming
-  return [
-    {
-      source: "Swappa",
-      soldPriceCents: Math.round(currentCents * 0.99),
-      condition: "Good Condition",
-      soldAt: new Date(now.getTime() - 86400000 * 1).toISOString(),
-    },
-    {
-      source: "eBay",
-      soldPriceCents: Math.round(currentCents * 0.98),
-      condition: "Used - Tested",
-      soldAt: new Date(now.getTime() - 86400000 * 3).toISOString(),
-    },
-  ];
+  return buildEstimatedComps(normalizeCategoryKey(category), currentCents);
 }
 
 /**

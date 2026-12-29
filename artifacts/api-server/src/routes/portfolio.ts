@@ -31,7 +31,7 @@ router.use(requireAuth);
 // ─── Shared helpers ──────────────────────────────────────────────────────────
 
 import { STARTER_ASSETS } from "../services/starterAssets.js";
-import { fetchMarketSoldComps, calculateFairMarketValue } from "../services/pricingWorker.js";
+import { fetchMarketSoldCompsWithProvenance, calculateFairMarketValue } from "../services/pricingWorker.js";
 
 
 /** Compute daysAway from a stored cliffDate (UTC, integer, may be negative). */
@@ -153,14 +153,14 @@ router.post("/portfolio/sync-pricing", async (req, res) => {
   const syncResults = [];
 
   for (const asset of userAssets) {
-    const comps = fetchMarketSoldComps(
+    const marketResult = await fetchMarketSoldCompsWithProvenance(
       asset.model,
       asset.category,
       asset.currentEstimatedValue,
     );
     const updatedValue = calculateFairMarketValue(
       asset.currentEstimatedValue,
-      comps,
+      marketResult.comps,
     );
 
     if (updatedValue !== asset.currentEstimatedValue) {
@@ -176,7 +176,11 @@ router.post("/portfolio/sync-pricing", async (req, res) => {
       previousValue: asset.currentEstimatedValue,
       updatedValue,
       delta: updatedValue - asset.currentEstimatedValue,
-      comps,
+      comps: marketResult.comps,
+      dataSource: marketResult.dataSource,
+      freshness: marketResult.freshness,
+      isEstimated: marketResult.isEstimated,
+      updatedAt: marketResult.updatedAt,
     });
   }
 
