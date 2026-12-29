@@ -19,6 +19,14 @@ export const HealthCheckResponse = zod.object({
  * Returns the Digital Twin asset database and computed financial metrics
  * @summary Get full portfolio with metrics
  */
+export const getPortfolioResponsePortfolioItemSoldPriceMin = 0;
+
+export const getPortfolioResponsePortfolioItemSoldFeesMin = 0;
+
+export const getPortfolioResponsePortfolioItemShippingCostMin = 0;
+
+export const getPortfolioResponseRealizedMetricsCountMin = 0;
+
 export const GetPortfolioResponse = zod.object({
   portfolio: zod.array(
     zod.object({
@@ -36,28 +44,133 @@ export const GetPortfolioResponse = zod.object({
             .describe("Human-readable reason for the depreciation"),
         })
         .describe("Upcoming event that will cause value depreciation"),
-      status: zod.enum(["HOLD", "LIQUIDATE", "IN_TRANSIT", "ACTION_REQUIRED"]),
+      status: zod.enum([
+        "HOLD",
+        "LISTED",
+        "LIQUIDATE",
+        "IN_TRANSIT",
+        "ACTION_REQUIRED",
+        "SOLD",
+      ]),
+      soldPrice: zod
+        .number()
+        .min(getPortfolioResponsePortfolioItemSoldPriceMin)
+        .optional()
+        .describe("Actual sale price in cents when sold"),
+      soldPlatform: zod
+        .string()
+        .optional()
+        .describe("Marketplace or channel where the asset was sold"),
+      soldFees: zod
+        .number()
+        .min(getPortfolioResponsePortfolioItemSoldFeesMin)
+        .optional()
+        .describe("Marketplace fees in cents"),
+      shippingCost: zod
+        .number()
+        .min(getPortfolioResponsePortfolioItemShippingCostMin)
+        .optional()
+        .describe("Seller shipping cost in cents"),
+      soldAt: zod.coerce
+        .date()
+        .optional()
+        .describe("ISO-8601 timestamp when the asset was sold"),
     }),
   ),
   metrics: zod.object({
-    totalNetWorth: zod.number().describe("Total net worth in dollars"),
+    totalNetWorth: zod
+      .number()
+      .describe("Total active net worth in dollars (excludes SOLD assets)"),
     capitalAtRisk: zod
       .number()
-      .describe("Capital at risk (cliffs within 15 days) in dollars"),
+      .describe("Capital at risk (active cliffs within 15 days) in dollars"),
   }),
+  realizedMetrics: zod
+    .object({
+      count: zod
+        .number()
+        .min(getPortfolioResponseRealizedMetricsCountMin)
+        .describe("Number of sold assets"),
+      grossProceeds: zod
+        .number()
+        .describe("Total gross sale proceeds in dollars"),
+      totalFees: zod.number().describe("Total marketplace fees in dollars"),
+      totalShipping: zod.number().describe("Total shipping costs in dollars"),
+      netProfit: zod
+        .number()
+        .describe(
+          "Total realized net profit in dollars (soldPrice - purchasePrice - soldFees - shippingCost)",
+        ),
+      depreciationAvoided: zod
+        .number()
+        .describe(
+          "Total projected cliff drop avoided across sold assets in dollars",
+        ),
+    })
+    .optional()
+    .describe("Server-computed summary of all persisted SOLD assets"),
 });
 
 /**
- * Update the status of a specific asset (HOLD, LIQUIDATE, IN_TRANSIT, ACTION_REQUIRED)
- * @summary Update asset status
+ * Update the status of a specific asset (HOLD, LISTED, LIQUIDATE, IN_TRANSIT, ACTION_REQUIRED, SOLD) and persist or clear sale figures
+ * @summary Update asset status and optional sale record
  */
 export const UpdateAssetStatusParams = zod.object({
   id: zod.coerce.string(),
 });
 
+export const updateAssetStatusBodySoldPriceMin = 0;
+
+export const updateAssetStatusBodySoldPlatformMax = 120;
+
+export const updateAssetStatusBodySoldFeesMin = 0;
+
+export const updateAssetStatusBodyShippingCostMin = 0;
+
 export const UpdateAssetStatusBody = zod.object({
-  status: zod.enum(["HOLD", "LIQUIDATE", "IN_TRANSIT", "ACTION_REQUIRED"]),
+  status: zod.enum([
+    "HOLD",
+    "LISTED",
+    "LIQUIDATE",
+    "IN_TRANSIT",
+    "ACTION_REQUIRED",
+    "SOLD",
+  ]),
+  soldPrice: zod
+    .number()
+    .min(updateAssetStatusBodySoldPriceMin)
+    .optional()
+    .describe(
+      "Actual sale price in integer cents (required when status is SOLD)",
+    ),
+  soldPlatform: zod
+    .string()
+    .max(updateAssetStatusBodySoldPlatformMax)
+    .optional()
+    .describe("Marketplace or channel where the asset was sold"),
+  soldFees: zod
+    .number()
+    .min(updateAssetStatusBodySoldFeesMin)
+    .optional()
+    .describe("Marketplace fees in integer cents (defaults to 0)"),
+  shippingCost: zod
+    .number()
+    .min(updateAssetStatusBodyShippingCostMin)
+    .optional()
+    .describe("Shipping cost in integer cents (defaults to 0)"),
+  soldAt: zod.coerce
+    .date()
+    .optional()
+    .describe(
+      "ISO-8601 timestamp when the sale occurred (defaults to current time)",
+    ),
 });
+
+export const updateAssetStatusResponseSoldPriceMin = 0;
+
+export const updateAssetStatusResponseSoldFeesMin = 0;
+
+export const updateAssetStatusResponseShippingCostMin = 0;
 
 export const UpdateAssetStatusResponse = zod.object({
   id: zod.string(),
@@ -74,5 +187,35 @@ export const UpdateAssetStatusResponse = zod.object({
         .describe("Human-readable reason for the depreciation"),
     })
     .describe("Upcoming event that will cause value depreciation"),
-  status: zod.enum(["HOLD", "LIQUIDATE", "IN_TRANSIT", "ACTION_REQUIRED"]),
+  status: zod.enum([
+    "HOLD",
+    "LISTED",
+    "LIQUIDATE",
+    "IN_TRANSIT",
+    "ACTION_REQUIRED",
+    "SOLD",
+  ]),
+  soldPrice: zod
+    .number()
+    .min(updateAssetStatusResponseSoldPriceMin)
+    .optional()
+    .describe("Actual sale price in cents when sold"),
+  soldPlatform: zod
+    .string()
+    .optional()
+    .describe("Marketplace or channel where the asset was sold"),
+  soldFees: zod
+    .number()
+    .min(updateAssetStatusResponseSoldFeesMin)
+    .optional()
+    .describe("Marketplace fees in cents"),
+  shippingCost: zod
+    .number()
+    .min(updateAssetStatusResponseShippingCostMin)
+    .optional()
+    .describe("Seller shipping cost in cents"),
+  soldAt: zod.coerce
+    .date()
+    .optional()
+    .describe("ISO-8601 timestamp when the asset was sold"),
 });

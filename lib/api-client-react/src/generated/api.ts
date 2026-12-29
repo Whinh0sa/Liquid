@@ -186,8 +186,8 @@ export function useGetPortfolio<
 }
 
 /**
- * Update the status of a specific asset (HOLD, LIQUIDATE, IN_TRANSIT, ACTION_REQUIRED)
- * @summary Update asset status
+ * Update the status of a specific asset (HOLD, LISTED, LIQUIDATE, IN_TRANSIT, ACTION_REQUIRED, SOLD) and persist or clear sale figures
+ * @summary Update asset status and optional sale record
  */
 export const getUpdateAssetStatusUrl = (id: string) => {
   return `/api/portfolio/${id}`;
@@ -251,7 +251,7 @@ export type UpdateAssetStatusMutationBody = BodyType<UpdateAssetStatusBody>;
 export type UpdateAssetStatusMutationError = ErrorType<ErrorResponse>;
 
 /**
- * @summary Update asset status
+ * @summary Update asset status and optional sale record
  */
 export const useUpdateAssetStatus = <
   TError = ErrorType<ErrorResponse>,

@@ -3,10 +3,10 @@ import { formatCurrency } from "@/lib/currency";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  useGetPortfolio,
   getGetPortfolioQueryKey,
   useUpdateAssetStatus,
   customFetch,
+  type UpdateAssetStatusBody,
 } from "@workspace/api-client-react";
 import {
   AlertTriangle,
@@ -33,11 +33,17 @@ import AssetLedgerGrid from "@/components/AssetLedgerGrid";
 import LiquidationRadar from "@/components/LiquidationRadar";
 import SpatialScanModal from "@/components/SpatialScanModal";
 import AddItemModal from "@/components/AddItemModal";
+import MarkAsSoldModal, { type MarkAsSoldPayload } from "@/components/MarkAsSoldModal";
 import { usePortfolio } from "@/hooks/usePortfolio";
 import EmptyPortfolio from "@/components/EmptyPortfolio";
 import { computeSellWindow } from "@/lib/sellWindow";
 import { computePortfolioHealth } from "@/lib/portfolioHealth";
 import { computePortfolioMetrics } from "@/services/portfolioMetrics";
+import {
+  isDemoMode,
+  updateDemoAssetStatus,
+  getDemoPortfolioResponse,
+} from "@/lib/demoData";
 
 import { useToast } from "@/hooks/use-toast";
 
@@ -49,6 +55,11 @@ interface PortfolioAsset {
   purchasePrice: number;
   depreciationCliff: { daysAway: number; projectedDrop: number; reason: string };
   status: string;
+  soldPrice?: number;
+  soldPlatform?: string;
+  soldFees?: number;
+  shippingCost?: number;
+  soldAt?: string;
 }
 
 const RELEASE_EVENTS = [
@@ -64,14 +75,15 @@ export default function Home() {
   const { toast } = useToast();
   const [optimisticNetWorth, setOptimisticNetWorth] = useState<number | null>(null);
   const [sellingIds, setSellingIds] = useState<Set<string>>(new Set());
-  const [soldRecords, setSoldRecords] = useState<Map<string, { saleValue: number; dropAvoided: number; soldAt: number }>>(new Map());
   const [priceAlerts, setPriceAlerts] = useState<Map<string, number>>(new Map());
-  const [drawerAsset, setDrawerAsset] = useState<PortfolioAsset | null>(null);
+  const [drawerAssetId, setDrawerAssetId] = useState<string | null>(null);
+  const [markSoldTarget, setMarkSoldTarget] = useState<PortfolioAsset | null>(null);
   const [showBatchModal, setShowBatchModal] = useState(false);
   const [showSpatialModal, setShowSpatialModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [isSeeding, setIsSeeding] = useState(false);
   const [itemsView, setItemsView] = useState<"tiles" | "list">("tiles");
+  const [, setDemoTick] = useState(0);
 
   const handleSeedStarter = async () => {
     setIsSeeding(true);
@@ -97,6 +109,8 @@ export default function Home() {
 
   const portfolio = (data?.portfolio ?? []) as PortfolioAsset[];
   const portfolioById = useMemo(() => new Map(portfolio.map((a) => [a.id, a])), [portfolio]);
+  const drawerAsset = drawerAssetId ? (portfolioById.get(drawerAssetId) ?? null) : null;
+  const activePortfolio = useMemo(() => portfolio.filter((a) => a.status !== "SOLD"), [portfolio]);
   const metrics = data?.metrics;
   const displayedNetWorth = optimisticNetWorth !== null ? optimisticNetWorth : metrics?.totalNetWorth ?? 0;
 
@@ -107,18 +121,33 @@ export default function Home() {
         await queryClient.cancelQueries({ queryKey });
         const previousData = queryClient.getQueryData<any>(queryKey);
 
-        if (body.status === "LIQUIDATE") {
+        if (body.status === "LIQUIDATE" || body.status === "SOLD") {
           setSellingIds((prev) => new Set(prev).add(id));
           const asset = portfolioById.get(id);
-          if (asset && data) setOptimisticNetWorth(data.metrics.totalNetWorth - asset.currentValue / 100);
+          if (asset && asset.status !== "SOLD" && data) {
+            setOptimisticNetWorth(Math.max(0, data.metrics.totalNetWorth - asset.currentValue / 100));
+          }
         }
 
         if (previousData?.portfolio) {
           queryClient.setQueryData(queryKey, {
             ...previousData,
-            portfolio: previousData.portfolio.map((asset: any) =>
-              asset.id === id ? { ...asset, status: body.status ?? asset.status } : asset
-            ),
+            portfolio: previousData.portfolio.map((asset: any) => {
+              if (asset.id !== id) return asset;
+              if (body.status === "SOLD") {
+                return {
+                  ...asset,
+                  status: "SOLD",
+                  soldPrice: body.soldPrice,
+                  soldPlatform: body.soldPlatform,
+                  soldFees: body.soldFees ?? 0,
+                  shippingCost: body.shippingCost ?? 0,
+                  soldAt: body.soldAt ?? new Date().toISOString(),
+                };
+              }
+              const { soldPrice: _sp, soldPlatform: _spl, soldFees: _sf, shippingCost: _sc, soldAt: _sa, ...rest } = asset;
+              return { ...rest, status: body.status ?? asset.status };
+            }),
           });
         }
 
@@ -156,33 +185,47 @@ export default function Home() {
     });
   }, []);
 
-  const handleSell = useCallback((id: string) => {
-    const asset = portfolioById.get(id);
-    if (asset) {
-      setSoldRecords((prev) => {
-        const next = new Map(prev);
-        next.set(id, { saleValue: asset.currentValue / 100, dropAvoided: asset.depreciationCliff.projectedDrop / 100, soldAt: Date.now() });
-        return next;
-      });
-    }
-    updateStatus.mutate({ id, data: { status: "LIQUIDATE" } });
-  }, [portfolioById, updateStatus]);
+  const handleUpdateAssetStatus = useCallback(
+    async (id: string, payload: UpdateAssetStatusBody) => {
+      if (isDemoMode()) {
+        updateDemoAssetStatus(id, payload);
+        queryClient.setQueryData(getGetPortfolioQueryKey(), getDemoPortfolioResponse());
+        setDemoTick((t) => t + 1);
+      } else {
+        await updateStatus.mutateAsync({ id, data: payload });
+      }
+
+      if (payload.status === "SOLD") {
+        toast({
+          title: "Sale Recorded",
+          description: "Realized sale figures saved to your portfolio ledger.",
+        });
+      } else if (payload.status === "LISTED") {
+        toast({
+          title: "Marked as Listed",
+          description: "Asset status updated to Listed.",
+        });
+      } else if (payload.status === "HOLD") {
+        toast({
+          title: "Status Reverted to Hold",
+          description: "Asset returned to active portfolio valuation.",
+        });
+      }
+    },
+    [queryClient, toast, updateStatus],
+  );
+
+  const handleCardMarkSoldSubmit = useCallback(
+    async (id: string, payload: MarkAsSoldPayload) => {
+      await handleUpdateAssetStatus(id, payload);
+      setMarkSoldTarget(null);
+    },
+    [handleUpdateAssetStatus],
+  );
 
   const handleBatchSell = useCallback(async (targets: PortfolioAsset[]) => {
     if (targets.length === 0) return;
     const ids = targets.map((a) => a.id);
-
-    setSoldRecords((prev) => {
-      const next = new Map(prev);
-      targets.forEach((asset) => {
-        next.set(asset.id, {
-          saleValue: asset.currentValue / 100,
-          dropAvoided: asset.depreciationCliff.projectedDrop / 100,
-          soldAt: Date.now(),
-        });
-      });
-      return next;
-    });
 
     setSellingIds((prev) => {
       const next = new Set(prev);
@@ -214,17 +257,37 @@ export default function Home() {
   }, [queryClient, toast]);
 
   const computedMetrics = useMemo(
-    () => computePortfolioMetrics(portfolio, sellingIds, soldRecords),
-    [portfolio, sellingIds, soldRecords],
+    () => computePortfolioMetrics(portfolio, sellingIds),
+    [portfolio, sellingIds],
   );
 
+  const realizedSummary = useMemo(() => {
+    if (data?.realizedMetrics) {
+      return data.realizedMetrics;
+    }
+    return {
+      count: computedMetrics.realized.count,
+      grossProceeds: computedMetrics.realized.grossProceedsDollars,
+      totalFees: computedMetrics.realized.totalFeesDollars,
+      totalShipping: computedMetrics.realized.totalShippingDollars,
+      netProfit: computedMetrics.realized.netProfitDollars,
+      depreciationAvoided: computedMetrics.realized.depreciationAvoidedDollars,
+    };
+  }, [data?.realizedMetrics, computedMetrics.realized]);
+
   const urgentAssets = useMemo(
-    () => portfolio.filter((a) => a.depreciationCliff.daysAway <= 14 && a.status !== "LIQUIDATE" && a.status !== "IN_TRANSIT"),
-    [portfolio],
+    () =>
+      activePortfolio.filter(
+        (a) =>
+          a.depreciationCliff.daysAway <= 14 &&
+          a.status !== "LIQUIDATE" &&
+          a.status !== "IN_TRANSIT",
+      ),
+    [activePortfolio],
   );
   const firedAlerts = useMemo(
     () =>
-      portfolio.filter((a) => {
+      activePortfolio.filter((a) => {
         const floor = priceAlerts.get(a.id);
         return (
           floor !== undefined &&
@@ -234,23 +297,32 @@ export default function Home() {
           !sellingIds.has(a.id)
         );
       }),
-    [portfolio, priceAlerts, sellingIds],
+    [activePortfolio, priceAlerts, sellingIds],
   );
 
   const windowOpenCount = computedMetrics.windowOpenCount;
-  const totalSaved = computedMetrics.totalSavedDollars;
   const atRiskTotal = computedMetrics.atRiskTotalDollars;
   const dailyDecay = computedMetrics.dailyDecayRateDollars;
   const batchTargets = computedMetrics.batchSellTargets;
-  const healthScore = useMemo(() => computePortfolioHealth(portfolio), [portfolio]);
+  const healthScore = useMemo(() => computePortfolioHealth(activePortfolio), [activePortfolio]);
 
   return (
     <AppLayout>
       <AssetDrawer
         asset={drawerAsset}
-        onClose={() => setDrawerAsset(null)}
-        onSell={handleSell}
-        isSelling={drawerAsset ? sellingIds.has(drawerAsset.id) : false}
+        onClose={() => setDrawerAssetId(null)}
+        onUpdateStatus={handleUpdateAssetStatus}
+        isUpdating={updateStatus.isPending}
+      />
+
+      <MarkAsSoldModal
+        open={markSoldTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setMarkSoldTarget(null);
+        }}
+        asset={markSoldTarget}
+        isSubmitting={updateStatus.isPending}
+        onSubmit={handleCardMarkSoldSubmit}
       />
 
       {/* ── Batch Sell Modal ─────────────────────────────────────────────── */}
@@ -359,7 +431,7 @@ export default function Home() {
       <PortfolioKPIs
         isLoading={isLoading}
         displayedNetWorth={displayedNetWorth}
-        itemCount={portfolio.length}
+        itemCount={activePortfolio.length}
         windowOpenCount={windowOpenCount}
         urgentCount={urgentAssets.length}
         atRiskTotal={atRiskTotal}
@@ -426,19 +498,18 @@ export default function Home() {
         viewType={itemsView}
         onViewChange={setItemsView}
         sellingIds={sellingIds}
-        soldRecords={soldRecords}
         priceAlerts={priceAlerts}
-        onSell={handleSell}
-        onOpen={(a) => setDrawerAsset(a as PortfolioAsset)}
+        onMarkSold={(a) => setMarkSoldTarget(a as PortfolioAsset)}
+        onOpen={(a) => setDrawerAssetId(a.id)}
         onSetAlert={onSetAlert}
       />
 
       {/* ── Liquidation Intelligence: Heatmap, Opportunity Radar & Holding Cost ─ */}
       <LiquidationRadar
         isLoading={isLoading}
-        portfolio={portfolio}
+        portfolio={activePortfolio}
         windowOpenCount={windowOpenCount}
-        onOpenAsset={(a) => setDrawerAsset(a as PortfolioAsset)}
+        onOpenAsset={(a) => setDrawerAssetId(a.id)}
         dailyDecay={dailyDecay}
       />
 
@@ -501,13 +572,9 @@ export default function Home() {
         </section>
       )}
 
-      {/* ── Realized Recovery Performance (Shows only when sales exist) ─── */}
-      {soldRecords.size > 0 && (
-        <SessionPerformanceCard
-          soldRecords={soldRecords}
-          portfolio={portfolio}
-          totalSaved={totalSaved}
-        />
+      {/* ── Realized Recovery Performance (Persisted server totals) ────── */}
+      {realizedSummary.count > 0 && (
+        <SessionPerformanceCard realizedMetrics={realizedSummary} />
       )}
 
       {/* ── Persistent Floating Batch Exit Action Bar ──────────────────── */}
@@ -549,7 +616,7 @@ export default function Home() {
         open={showSpatialModal}
         onOpenChange={setShowSpatialModal}
         onCommitted={() => {
-          setDrawerAsset(null);
+          setDrawerAssetId(null);
         }}
       />
     </AppLayout>
@@ -557,25 +624,27 @@ export default function Home() {
 }
 
 function SessionPerformanceCard({
-  soldRecords,
-  portfolio,
-  totalSaved,
+  realizedMetrics,
 }: {
-  soldRecords: Map<string, { saleValue: number; dropAvoided: number; soldAt: number }>;
-  portfolio: { depreciationCliff: { daysAway: number; projectedDrop: number } }[];
-  totalSaved: number;
+  realizedMetrics: {
+    count: number;
+    grossProceeds: number;
+    totalFees: number;
+    totalShipping: number;
+    netProfit: number;
+    depreciationAvoided: number;
+  };
 }) {
   const f = formatCurrency;
-  const itemsSold = soldRecords.size;
-  const totalProceeds = Array.from(soldRecords.values()).reduce((s, r) => s + r.saleValue, 0);
-  const totalAtRisk = portfolio.reduce((s, a) => s + a.depreciationCliff.projectedDrop / 100, 0);
-  const efficiency = totalAtRisk > 0 ? Math.min(100, Math.round((totalSaved / totalAtRisk) * 100)) : 0;
+  const totalDeductions = realizedMetrics.totalFees + realizedMetrics.totalShipping;
+  const isProfitPositive = realizedMetrics.netProfit >= 0;
 
   return (
     <motion.section
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
+      data-testid="realized-performance-card"
       className="bg-white dark:bg-[#131722] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:shadow-none"
     >
       <div className="flex items-center justify-between mb-4 pb-2 border-b border-slate-100 dark:border-slate-800">
@@ -584,19 +653,19 @@ function SessionPerformanceCard({
           Realized Exit Performance
         </h3>
         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-          Active Session
+          Persisted Ledger
         </span>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="rounded-xl p-3 bg-slate-50 dark:bg-[#1A1F2E] border border-slate-100 dark:border-slate-800">
           <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-1">
-            Exited Items
+            Sold Items
           </p>
           <p className="font-poppins font-bold text-xl text-slate-900 dark:text-slate-100 leading-tight">
-            {itemsSold}
+            {realizedMetrics.count}
           </p>
-          <p className="text-[11px] text-slate-400 mt-0.5">physical assets</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">completed exits</p>
         </div>
 
         <div className="rounded-xl p-3 bg-slate-50 dark:bg-[#1A1F2E] border border-slate-100 dark:border-slate-800">
@@ -604,29 +673,41 @@ function SessionPerformanceCard({
             Gross Proceeds
           </p>
           <p className="font-poppins font-bold text-xl text-emerald-600 dark:text-emerald-400 leading-tight">
-            {f(totalProceeds)}
+            {f(realizedMetrics.grossProceeds)}
           </p>
-          <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-0.5">recovered value</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+            {f(totalDeductions)} fees &amp; shipping
+          </p>
+        </div>
+
+        <div className="rounded-xl p-3 bg-slate-50 dark:bg-[#1A1F2E] border border-slate-100 dark:border-slate-800">
+          <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-1">
+            Net Realized Profit
+          </p>
+          <p
+            data-testid="realized-net-profit"
+            className={`font-poppins font-bold text-xl leading-tight ${
+              isProfitPositive
+                ? "text-emerald-600 dark:text-emerald-400"
+                : "text-rose-600 dark:text-rose-400"
+            }`}
+          >
+            {isProfitPositive ? "+" : "−"}
+            {f(Math.abs(realizedMetrics.netProfit))}
+          </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+            after basis, fees &amp; shipping
+          </p>
         </div>
 
         <div className="rounded-xl p-3 bg-slate-50 dark:bg-[#1A1F2E] border border-slate-100 dark:border-slate-800">
           <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-1">
             Depreciation Avoided
           </p>
-          <p className="font-poppins font-bold text-xl text-emerald-600 dark:text-emerald-400 leading-tight">
-            {f(totalSaved)}
-          </p>
-          <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-0.5">cliff drop saved</p>
-        </div>
-
-        <div className="rounded-xl p-3 bg-slate-50 dark:bg-[#1A1F2E] border border-slate-100 dark:border-slate-800">
-          <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-1">
-            Liquidation Efficiency
-          </p>
           <p className="font-poppins font-bold text-xl text-purple-700 dark:text-purple-400 leading-tight">
-            {efficiency}%
+            {f(realizedMetrics.depreciationAvoided)}
           </p>
-          <p className="text-[11px] text-slate-400 mt-0.5">of at-risk capital</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">cliff drop saved</p>
         </div>
       </div>
     </motion.section>

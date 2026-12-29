@@ -4,7 +4,13 @@
  * Persists user additions / status changes to localStorage so demo mode is fully interactive!
  */
 
-import type { PortfolioResponse, Asset, AssetStatus } from "@workspace/api-client-react";
+import type {
+  PortfolioResponse,
+  Asset,
+  AssetStatus,
+  RealizedMetrics,
+  UpdateAssetStatusBody,
+} from "@workspace/api-client-react";
 
 const NOW = Date.now();
 const daysFromNow = (d: number) => new Date(NOW + d * 86_400_000).toISOString();
@@ -96,21 +102,55 @@ export function saveStoredAssets(assets: Asset[]): void {
 }
 
 export function computePortfolioMetrics(portfolio: Asset[]) {
-  const totalNetWorth = portfolio.reduce((s, a) => s + (a.status !== "LIQUIDATE" ? a.currentValue : 0), 0) / 100;
+  const active = portfolio.filter((a) => a.status !== "SOLD");
+  const totalNetWorth = active.reduce((s, a) => s + a.currentValue, 0) / 100;
   const capitalAtRisk =
-    portfolio
-      .filter((a) => a.status !== "LIQUIDATE" && a.depreciationCliff.daysAway <= 15)
-      .reduce((s, a) => s + a.currentValue, 0) / 100;
+    active
+      .filter((a) => a.depreciationCliff.daysAway < 15)
+      .reduce((s, a) => s + a.depreciationCliff.projectedDrop, 0) / 100;
 
   return { totalNetWorth, capitalAtRisk };
+}
+
+export function computeDemoRealizedMetrics(portfolio: Asset[]): RealizedMetrics {
+  let count = 0;
+  let grossCents = 0;
+  let feesCents = 0;
+  let shippingCents = 0;
+  let netProfitCents = 0;
+  let dropAvoidedCents = 0;
+
+  for (const a of portfolio) {
+    if (a.status !== "SOLD") continue;
+    count++;
+    const sale = a.soldPrice ?? 0;
+    const fees = a.soldFees ?? 0;
+    const shipping = a.shippingCost ?? 0;
+    grossCents += sale;
+    feesCents += fees;
+    shippingCents += shipping;
+    netProfitCents += sale - a.purchasePrice - fees - shipping;
+    dropAvoidedCents += a.depreciationCliff.projectedDrop;
+  }
+
+  return {
+    count,
+    grossProceeds: Math.round(grossCents) / 100,
+    totalFees: Math.round(feesCents) / 100,
+    totalShipping: Math.round(shippingCents) / 100,
+    netProfit: Math.round(netProfitCents) / 100,
+    depreciationAvoided: Math.round(dropAvoidedCents) / 100,
+  };
 }
 
 export function getDemoPortfolioResponse(): PortfolioResponse {
   const portfolio = getStoredAssets();
   const metrics = computePortfolioMetrics(portfolio);
+  const realizedMetrics = computeDemoRealizedMetrics(portfolio);
   return {
     portfolio,
     metrics,
+    realizedMetrics,
   };
 }
 
@@ -150,10 +190,37 @@ export function addDemoAsset(item: {
   return newAsset;
 }
 
-export function updateDemoAssetStatus(id: string, status: AssetStatus): void {
+export function updateDemoAssetStatus(
+  id: string,
+  payload: AssetStatus | UpdateAssetStatusBody,
+): Asset | undefined {
+  const body: UpdateAssetStatusBody =
+    typeof payload === "string" ? { status: payload } : payload;
   const currentAssets = getStoredAssets();
-  const updated = currentAssets.map((a) => (a.id === id ? { ...a, status } : a));
+  let updatedAsset: Asset | undefined;
+  const updated = currentAssets.map((a) => {
+    if (a.id !== id) return a;
+    if (body.status === "SOLD") {
+      updatedAsset = {
+        ...a,
+        status: "SOLD",
+        soldPrice: body.soldPrice ?? a.currentValue,
+        soldPlatform: body.soldPlatform,
+        soldFees: body.soldFees ?? 0,
+        shippingCost: body.shippingCost ?? 0,
+        soldAt: body.soldAt ?? new Date().toISOString(),
+      };
+      return updatedAsset;
+    }
+    const { soldPrice: _sp, soldPlatform: _spl, soldFees: _sf, shippingCost: _sc, soldAt: _sa, ...rest } = a;
+    updatedAsset = {
+      ...rest,
+      status: body.status,
+    };
+    return updatedAsset;
+  });
   saveStoredAssets(updated);
+  return updatedAsset;
 }
 
 export function resetDemoPortfolio(): void {

@@ -11,7 +11,9 @@ export type UpdateAssetStatusBodyStatus =
 
 export const UpdateAssetStatusBodyStatus = {
   HOLD: "HOLD",
+  LISTED: "LISTED",
   LIQUIDATE: "LIQUIDATE",
   IN_TRANSIT: "IN_TRANSIT",
   ACTION_REQUIRED: "ACTION_REQUIRED",
+  SOLD: "SOLD",
 } as const;

@@ -54,15 +54,19 @@ export const assetCategoryEnum = pgEnum("asset_category", [
  * Mirrors the client-side AssetStatus values in @workspace/api-zod.
  *
  * HOLD            — monitoring, no action required yet
+ * LISTED          — actively listed for sale on a marketplace
  * ACTION_REQUIRED — approaching cliff; user should plan to sell
  * LIQUIDATE       — sale order placed
  * IN_TRANSIT      — item shipped / sale confirmed
+ * SOLD            — item sold with persisted realized sale record
  */
 export const assetStatusEnum = pgEnum("asset_status", [
   "HOLD",
+  "LISTED",
   "ACTION_REQUIRED",
   "LIQUIDATE",
   "IN_TRANSIT",
+  "SOLD",
 ]);
 
 // ─── Table: users ─────────────────────────────────────────────────────────────
@@ -156,6 +160,22 @@ export const assets = pgTable(
 
     // ── Lifecycle Status ──────────────────────────────────────────────────
     status: assetStatusEnum("status").notNull().default("HOLD"),
+
+    // ── Realized Sale Record (populated when status = SOLD, cents for money)
+    /** Actual realized sale price in integer cents. */
+    soldPrice: integer("sold_price"),
+
+    /** Marketplace or channel where the item was sold (e.g. "eBay", "StockX"). */
+    soldPlatform: text("sold_platform"),
+
+    /** Marketplace / payment processing fees in integer cents. */
+    soldFees: integer("sold_fees"),
+
+    /** Outbound shipping cost paid by seller in integer cents. */
+    shippingCost: integer("shipping_cost"),
+
+    /** UTC timestamp when the sale occurred. */
+    soldAt: timestamp("sold_at", { withTimezone: true }),
 
     // ── Audit ─────────────────────────────────────────────────────────────
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -285,6 +305,10 @@ export const insertAssetSchema = createInsertSchema(assets, {
   purchasePrice: (s) => s.int().positive(),
   currentEstimatedValue: (s) => s.int().positive(),
   projectedDrop: (s) => s.int().nonnegative(),
+  soldPrice: (s) => s.int().nonnegative().nullable().optional(),
+  soldPlatform: (s) => s.max(120).nullable().optional(),
+  soldFees: (s) => s.int().nonnegative().nullable().optional(),
+  shippingCost: (s) => s.int().nonnegative().nullable().optional(),
 }).omit({ id: true, createdAt: true, updatedAt: true });
 
 export const selectAssetSchema = createSelectSchema(assets);

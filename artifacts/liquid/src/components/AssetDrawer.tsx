@@ -8,15 +8,28 @@
 //   - ConditionGrader & PlatformEstimates
 //   - Direct Liquidation Trigger & Exit Listing Generator Modal
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Clock, Calendar, DollarSign, TrendingDown, CheckCircle } from "lucide-react";
+import {
+  X,
+  Clock,
+  Calendar,
+  DollarSign,
+  TrendingDown,
+  CheckCircle,
+  Tag,
+  RotateCcw,
+  Pencil,
+} from "lucide-react";
+import type { UpdateAssetStatusBody } from "@workspace/api-client-react";
 import { computeSellWindow, buildExtendedChart, type UrgencyLevel } from "@/lib/sellWindow";
 import { formatCurrency } from "@/lib/currency";
 import ExitListingModal from "@/components/ExitListingModal";
+import MarkAsSoldModal, { type MarkAsSoldPayload } from "@/components/MarkAsSoldModal";
 import AssetImage from "@/components/ui/AssetImage";
 import { triggerActionFeedback } from "@/lib/feedback";
 import { BRAND } from "@/lib/tokens";
+import { computeAssetNetProfitCents } from "@/services/portfolioMetrics";
 
 // Sub-components
 import { StatTile } from "./drawer/StatTile";
@@ -34,13 +47,18 @@ export interface Asset {
   currentValue: number;
   depreciationCliff: { daysAway: number; projectedDrop: number; reason: string };
   status: string;
+  soldPrice?: number;
+  soldPlatform?: string;
+  soldFees?: number;
+  shippingCost?: number;
+  soldAt?: string;
 }
 
 export interface AssetDrawerProps {
   asset: Asset | null;
   onClose: () => void;
-  onSell: (id: string) => void;
-  isSelling: boolean;
+  onUpdateStatus: (id: string, payload: UpdateAssetStatusBody) => void | Promise<void>;
+  isUpdating?: boolean;
 }
 
 const URGENCY_CONFIG: Record<
@@ -81,47 +99,44 @@ const URGENCY_CONFIG: Record<
   },
 };
 
-export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSelling }: AssetDrawerProps) {
-  type SellStage = "idle" | "processing" | "success";
-  const [sellStage, setSellStage] = useState<SellStage>("idle");
+export default function AssetDrawer({
+  asset,
+  onClose,
+  onUpdateStatus,
+  isUpdating = false,
+}: AssetDrawerProps) {
   const [sellOffsetDays, setSellOffsetDays] = useState(0);
   const [condition, setCondition] = useState<ConditionKey>("good");
   const [showExitModal, setShowExitModal] = useState(false);
+  const [showMarkSoldModal, setShowMarkSoldModal] = useState(false);
 
-  // Reset stage when a different asset opens
+  // Reset local simulator state when a different asset opens
   useEffect(() => {
-    setSellStage("idle");
     setSellOffsetDays(0);
     setCondition("good");
+    setShowMarkSoldModal(false);
   }, [asset?.id]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && sellStage === "idle") onClose();
+      if (e.key === "Escape" && !showMarkSoldModal && !showExitModal) onClose();
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [onClose, sellStage]);
+  }, [onClose, showMarkSoldModal, showExitModal]);
 
-  const handleSell = useCallback(() => {
-    if (!asset || sellStage !== "idle") return;
-
+  const handleMarkSoldSubmit = async (id: string, payload: MarkAsSoldPayload) => {
     triggerActionFeedback("confirm");
-    setSellStage("processing");
-    const t1 = setTimeout(() => {
-      onSell(asset.id);
-      setSellStage("success");
-      triggerActionFeedback("success");
+    await onUpdateStatus(id, payload);
+    triggerActionFeedback("success");
+    setShowMarkSoldModal(false);
+  };
 
-      const t2 = setTimeout(() => {
-        onClose();
-      }, 2000);
-
-      return () => clearTimeout(t2);
-    }, 1200);
-
-    return () => clearTimeout(t1);
-  }, [asset, sellStage, onSell, onClose]);
+  const handleStatusChange = async (status: "HOLD" | "LISTED") => {
+    if (!asset || isUpdating) return;
+    triggerActionFeedback("confirm");
+    await onUpdateStatus(asset.id, { status });
+  };
 
   const currentValue = asset ? asset.currentValue / 100 : 0;
   const purchaseValue = asset ? asset.purchasePrice / 100 : 0;
@@ -129,9 +144,13 @@ export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSell
   const daysAway = asset?.depreciationCliff.daysAway ?? 0;
   const totalPnl = purchaseValue > 0 ? ((currentValue - purchaseValue) / purchaseValue) * 100 : 0;
   const isDown = totalPnl < 0;
-  const isAlreadySold = asset?.status === "LIQUIDATE" || asset?.status === "IN_TRANSIT";
+  const isSold = asset?.status === "SOLD";
+  const isListed = asset?.status === "LISTED";
+  const soldPriceDollars = asset?.soldPrice !== undefined ? asset.soldPrice / 100 : 0;
+  const soldFeesDollars = asset?.soldFees !== undefined ? asset.soldFees / 100 : 0;
+  const shippingCostDollars = asset?.shippingCost !== undefined ? asset.shippingCost / 100 : 0;
+  const netRealizedProfitDollars = asset && isSold ? computeAssetNetProfitCents(asset) / 100 : 0;
   const conditionMultiplier = CONDITIONS[condition].multiplier;
-  const conditionAdjustedValue = currentValue * conditionMultiplier;
   const safeDays = Math.max(1, Math.abs(daysAway));
   const dailyDecayRate = dropDollars / safeDays;
   const simulatedDaysAway = Math.max(0, daysAway - sellOffsetDays);
@@ -222,20 +241,89 @@ export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSell
             {/* Scrollable Body */}
             <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
               {/* Valuation Overview */}
-              <div className="flex items-end justify-between">
-                <div>
-                  <p className="text-xs text-gray-400 dark:text-slate-400 font-medium mb-1">Current Estimated Value</p>
-                  <p className="font-poppins font-bold text-3xl text-gray-900 dark:text-slate-100">{fmt(currentValue)}</p>
+              {isSold ? (
+                <div
+                  data-testid="drawer-realized-sale-summary"
+                  className="rounded-xl p-4 bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
+                      <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      Realized Sale Record
+                    </span>
+                    {asset.soldPlatform && (
+                      <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white dark:bg-[#131722] border border-emerald-200 dark:border-emerald-800 text-slate-700 dark:text-slate-200">
+                        {asset.soldPlatform}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-end justify-between">
+                    <div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Actual Sale Price</p>
+                      <p className="font-poppins font-bold text-3xl text-emerald-600 dark:text-emerald-400">
+                        {fmt(soldPriceDollars)}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Net Realized Profit</p>
+                      <p
+                        className={`font-poppins font-bold text-xl ${
+                          netRealizedProfitDollars >= 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        }`}
+                      >
+                        {netRealizedProfitDollars >= 0 ? "+" : "−"}
+                        {fmt(Math.abs(netRealizedProfitDollars))}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-emerald-200/70 dark:border-emerald-900/50 text-xs">
+                    <div>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Cost Basis</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">{fmt(purchaseValue)}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Fees</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">{fmt(soldFeesDollars)}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Shipping</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">{fmt(shippingCostDollars)}</span>
+                    </div>
+                  </div>
+
+                  {asset.soldAt && (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Sold on {new Date(asset.soldAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                    </p>
+                  )}
                 </div>
-                <div className="text-right">
-                  <p className="text-xs text-gray-400 dark:text-slate-400 font-medium mb-1">Since Purchase</p>
-                  <p className={`text-lg font-bold ${isDown ? "text-red-500" : "text-emerald-500 dark:text-emerald-400"}`}>
-                    {totalPnl >= 0 ? "+" : ""}
-                    {totalPnl.toFixed(1)}%
-                  </p>
-                  <p className="text-xs text-gray-400 dark:text-slate-500">{fmt(purchaseValue)} baseline</p>
+              ) : (
+                <div className="flex items-end justify-between">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <p className="text-xs text-gray-400 dark:text-slate-400 font-medium">Current Estimated Value</p>
+                      {isListed && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                          LISTED
+                        </span>
+                      )}
+                    </div>
+                    <p className="font-poppins font-bold text-3xl text-gray-900 dark:text-slate-100">{fmt(currentValue)}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xs text-gray-400 dark:text-slate-400 font-medium mb-1">Since Purchase</p>
+                    <p className={`text-lg font-bold ${isDown ? "text-red-500" : "text-emerald-500 dark:text-emerald-400"}`}>
+                      {totalPnl >= 0 ? "+" : ""}
+                      {totalPnl.toFixed(1)}%
+                    </p>
+                    <p className="text-xs text-gray-400 dark:text-slate-500">{fmt(purchaseValue)} baseline</p>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Best Time to Sell Urgency Banner */}
               {sellWindow && urgencyConf && (
@@ -357,79 +445,95 @@ export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSell
             </div>
 
             {/* Sticky Action Footer */}
-            <div className="px-6 pb-6 pt-4 border-t border-gray-100 dark:border-slate-800 space-y-3">
-              {isAlreadySold ? (
-                <div className="w-full h-14 flex items-center justify-center rounded-xl text-sm font-semibold text-red-500 bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900/50">
-                  {asset.status === "LIQUIDATE" ? "Sale pending…" : "In transit"}
-                </div>
+            <div className="px-6 pb-6 pt-4 border-t border-gray-100 dark:border-slate-800 space-y-2.5">
+              {isSold ? (
+                <>
+                  <button
+                    type="button"
+                    data-testid="btn-edit-sale-details"
+                    disabled={isUpdating}
+                    onClick={() => setShowMarkSoldModal(true)}
+                    className="w-full h-12 rounded-xl font-bold text-sm tracking-wide text-white transition-all shadow-sm hover:opacity-95 disabled:opacity-60 inline-flex items-center justify-center gap-2"
+                    style={{ backgroundColor: BRAND.primary }}
+                  >
+                    <Pencil className="w-4 h-4" />
+                    Edit Sale Details
+                  </button>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      data-testid="btn-revert-to-hold"
+                      disabled={isUpdating}
+                      onClick={() => void handleStatusChange("HOLD")}
+                      className="h-10 rounded-xl font-semibold text-xs bg-slate-100 dark:bg-[#1A1F2E] hover:bg-slate-200 dark:hover:bg-[#23283A] text-slate-700 dark:text-slate-200 transition-colors inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Revert to Hold
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="btn-revert-to-listed"
+                      disabled={isUpdating}
+                      onClick={() => void handleStatusChange("LISTED")}
+                      className="h-10 rounded-xl font-semibold text-xs bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/60 hover:bg-purple-100 dark:hover:bg-purple-950/50 text-purple-700 dark:text-purple-300 transition-colors inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
+                    >
+                      <Tag className="w-3.5 h-3.5" />
+                      Revert to Listed
+                    </button>
+                  </div>
+                </>
               ) : (
                 <>
                   <button
                     type="button"
-                    data-testid="btn-drawer-sell"
-                    disabled={sellStage !== "idle"}
-                    onClick={handleSell}
-                    className="w-full h-14 rounded-xl font-bold text-base tracking-wide transition-all duration-300 shadow-sm active:scale-[0.99]"
-                    style={{
-                      backgroundColor:
-                        sellStage === "processing"
-                          ? "#9CA3AF"
-                          : sellStage === "success"
-                            ? "#059669"
-                            : BRAND.primary,
-                      color: "#FFFFFF",
-                      cursor: sellStage !== "idle" ? "not-allowed" : "pointer",
-                    }}
+                    data-testid="btn-drawer-mark-sold"
+                    disabled={isUpdating}
+                    onClick={() => setShowMarkSoldModal(true)}
+                    className="w-full h-12 rounded-xl font-bold text-sm tracking-wide text-white transition-all shadow-sm hover:opacity-95 disabled:opacity-60 inline-flex items-center justify-center gap-2"
+                    style={{ backgroundColor: "#059669" }}
                   >
-                    {sellStage === "processing"
-                      ? "PROCESSING..."
-                      : sellStage === "success"
-                        ? "FUNDS SECURED!"
-                        : `SELL NOW · ${fmt(conditionAdjustedValue)}`}
+                    <CheckCircle className="w-4 h-4" />
+                    Mark as Sold
                   </button>
 
-                  <button
-                    type="button"
-                    data-testid="btn-generate-exit-listing"
-                    onClick={() => setShowExitModal(true)}
-                    className="w-full h-11 rounded-xl font-bold text-sm tracking-wide bg-white dark:bg-[#1A1F2E] border border-purple-200 dark:border-purple-800/60 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-[#23283A] transition-colors inline-flex items-center justify-center gap-1.5"
-                  >
-                    Generate Exit Listing
-                  </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      data-testid="btn-toggle-listed"
+                      disabled={isUpdating}
+                      onClick={() => void handleStatusChange(isListed ? "HOLD" : "LISTED")}
+                      className="h-10 rounded-xl font-semibold text-xs bg-slate-100 dark:bg-[#1A1F2E] hover:bg-slate-200 dark:hover:bg-[#23283A] text-slate-700 dark:text-slate-200 transition-colors inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
+                    >
+                      <Tag className="w-3.5 h-3.5" />
+                      {isListed ? "Unlist (Hold)" : "Mark as Listed"}
+                    </button>
 
-                  <AnimatePresence mode="wait">
-                    {sellStage === "success" ? (
-                      <motion.p
-                        key="success-msg"
-                        initial={{ opacity: 0, y: -4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="text-center text-xs text-emerald-600 font-semibold mt-2"
-                      >
-                        Sale confirmed — funds will be transferred within 1–2 business days.
-                      </motion.p>
-                    ) : sellStage === "processing" ? (
-                      <motion.p
-                        key="processing-msg"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        className="text-center text-xs text-gray-400 mt-2"
-                      >
-                        Submitting your liquidation order…
-                      </motion.p>
-                    ) : (
-                      <motion.p
-                        key="idle-msg"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        className="text-center text-xs text-gray-400 mt-2"
-                      >
-                        {sellWindow?.sellByLabel ?? `Avoid the projected ${fmt(dropDollars)} loss`}
-                      </motion.p>
-                    )}
-                  </AnimatePresence>
+                    <button
+                      type="button"
+                      data-testid="btn-generate-exit-listing"
+                      onClick={() => setShowExitModal(true)}
+                      className="h-10 rounded-xl font-bold text-xs tracking-wide bg-white dark:bg-[#1A1F2E] border border-purple-200 dark:border-purple-800/60 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-[#23283A] transition-colors inline-flex items-center justify-center gap-1.5"
+                    >
+                      Generate Listing
+                    </button>
+                  </div>
+
+                  <p className="text-center text-xs text-gray-400 pt-0.5">
+                    {sellWindow?.sellByLabel ?? `Avoid the projected ${fmt(dropDollars)} loss`}
+                  </p>
                 </>
               )}
             </div>
+
+            {/* Mark as Sold Modal */}
+            <MarkAsSoldModal
+              open={showMarkSoldModal}
+              onOpenChange={setShowMarkSoldModal}
+              asset={asset}
+              isSubmitting={isUpdating}
+              onSubmit={handleMarkSoldSubmit}
+            />
 
             {/* Exit Listing Modal */}
             <ExitListingModal

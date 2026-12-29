@@ -9,4 +9,26 @@ import type { UpdateAssetStatusBodyStatus } from "./updateAssetStatusBodyStatus"
 
 export interface UpdateAssetStatusBody {
   status: UpdateAssetStatusBodyStatus;
+  /**
+   * Actual sale price in integer cents (required when status is SOLD)
+   * @minimum 0
+   */
+  soldPrice?: number;
+  /**
+   * Marketplace or channel where the asset was sold
+   * @maxLength 120
+   */
+  soldPlatform?: string;
+  /**
+   * Marketplace fees in integer cents (defaults to 0)
+   * @minimum 0
+   */
+  soldFees?: number;
+  /**
+   * Shipping cost in integer cents (defaults to 0)
+   * @minimum 0
+   */
+  shippingCost?: number;
+  /** ISO-8601 timestamp when the sale occurred (defaults to current time) */
+  soldAt?: Date;
 }

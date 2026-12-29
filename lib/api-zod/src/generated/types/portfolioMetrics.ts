@@ -7,8 +7,8 @@
  */
 
 export interface PortfolioMetrics {
-  /** Total net worth in dollars */
+  /** Total active net worth in dollars (excludes SOLD assets) */
   totalNetWorth: number;
-  /** Capital at risk (cliffs within 15 days) in dollars */
+  /** Capital at risk (active cliffs within 15 days) in dollars */
   capitalAtRisk: number;
 }

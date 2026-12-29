@@ -45,8 +45,8 @@ paths:
     patch:
       operationId: updateAssetStatus
       tags: [portfolio]
-      summary: Update asset status
-      description: Update the status of a specific asset (HOLD, LIQUIDATE, IN_TRANSIT, ACTION_REQUIRED)
+      summary: Update asset status and optional sale record
+      description: Update the status of a specific asset (HOLD, LISTED, LIQUIDATE, IN_TRANSIT, ACTION_REQUIRED, SOLD) and persist or clear sale figures
       parameters:
         - name: id
           in: path
@@ -66,6 +66,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Asset"
+        "400":
+          description: Invalid request payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Asset not found
           content:
@@ -123,7 +129,26 @@ components:
           $ref: "#/components/schemas/DepreciationCliff"
         status:
           type: string
-          enum: [HOLD, LIQUIDATE, IN_TRANSIT, ACTION_REQUIRED]
+          enum: [HOLD, LISTED, LIQUIDATE, IN_TRANSIT, ACTION_REQUIRED, SOLD]
+        soldPrice:
+          type: integer
+          minimum: 0
+          description: Actual sale price in cents when sold
+        soldPlatform:
+          type: string
+          description: Marketplace or channel where the asset was sold
+        soldFees:
+          type: integer
+          minimum: 0
+          description: Marketplace fees in cents
+        shippingCost:
+          type: integer
+          minimum: 0
+          description: Seller shipping cost in cents
+        soldAt:
+          type: string
+          format: date-time
+          description: ISO-8601 timestamp when the asset was sold
       required:
         - id
         - category
@@ -138,13 +163,44 @@ components:
       properties:
         totalNetWorth:
           type: number
-          description: Total net worth in dollars
+          description: Total active net worth in dollars (excludes SOLD assets)
         capitalAtRisk:
           type: number
-          description: Capital at risk (cliffs within 15 days) in dollars
+          description: Capital at risk (active cliffs within 15 days) in dollars
       required:
         - totalNetWorth
         - capitalAtRisk
+
+    RealizedMetrics:
+      type: object
+      description: Server-computed summary of all persisted SOLD assets
+      properties:
+        count:
+          type: integer
+          minimum: 0
+          description: Number of sold assets
+        grossProceeds:
+          type: number
+          description: Total gross sale proceeds in dollars
+        totalFees:
+          type: number
+          description: Total marketplace fees in dollars
+        totalShipping:
+          type: number
+          description: Total shipping costs in dollars
+        netProfit:
+          type: number
+          description: Total realized net profit in dollars (soldPrice - purchasePrice - soldFees - shippingCost)
+        depreciationAvoided:
+          type: number
+          description: Total projected cliff drop avoided across sold assets in dollars
+      required:
+        - count
+        - grossProceeds
+        - totalFees
+        - totalShipping
+        - netProfit
+        - depreciationAvoided
 
     PortfolioResponse:
       type: object
@@ -155,6 +211,8 @@ components:
             $ref: "#/components/schemas/Asset"
         metrics:
           $ref: "#/components/schemas/PortfolioMetrics"
+        realizedMetrics:
+          $ref: "#/components/schemas/RealizedMetrics"
       required:
         - portfolio
         - metrics
@@ -164,7 +222,27 @@ components:
       properties:
         status:
           type: string
-          enum: [HOLD, LIQUIDATE, IN_TRANSIT, ACTION_REQUIRED]
+          enum: [HOLD, LISTED, LIQUIDATE, IN_TRANSIT, ACTION_REQUIRED, SOLD]
+        soldPrice:
+          type: integer
+          minimum: 0
+          description: Actual sale price in integer cents (required when status is SOLD)
+        soldPlatform:
+          type: string
+          maxLength: 120
+          description: Marketplace or channel where the asset was sold
+        soldFees:
+          type: integer
+          minimum: 0
+          description: Marketplace fees in integer cents (defaults to 0)
+        shippingCost:
+          type: integer
+          minimum: 0
+          description: Shipping cost in integer cents (defaults to 0)
+        soldAt:
+          type: string
+          format: date-time
+          description: ISO-8601 timestamp when the sale occurred (defaults to current time)
       required:
         - status
 
