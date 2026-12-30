@@ -117,21 +117,26 @@ export default function AssetCard({
   isSelling,
   soldRecord,
   alertPrice,
+  leadDaysAlerts = [],
   onSell,
   onOpen,
   onSetAlert,
+  onSetLeadAlert,
   viewType = "tiles",
 }: {
   asset: AssetCardAsset;
   isSelling: boolean;
   soldRecord?: { saleValue: number; dropAvoided: number; soldAt: number };
   alertPrice?: number;
+  leadDaysAlerts?: number[];
   onSell: (id: string) => void;
   onOpen: (asset: AssetCardAsset) => void;
   onSetAlert: (id: string, price: number | null) => void;
+  onSetLeadAlert?: (id: string, leadDays: number | null) => void;
   viewType?: "tiles" | "list";
 }) {
   const [showAlertInput, setShowAlertInput] = useState(false);
+  const [alertMode, setAlertMode] = useState<"PRICE_FLOOR" | "CLIFF_LEAD_DAYS">("PRICE_FLOOR");
   const [alertInput, setAlertInput] = useState("");
 
   const current = asset.currentValue / 100;
@@ -144,12 +149,19 @@ export default function AssetCard({
 
   const sellWindow = computeSellWindow(cliff.daysAway, cliff.projectedDrop / 100);
   const urgencyPill = URGENCY_PILL[sellWindow.urgency];
-  const isAlertFired = alertPrice !== undefined && current <= alertPrice;
+  const isPriceFloorFired = alertPrice !== undefined && current <= alertPrice;
+  const triggeredLeadDays = leadDaysAlerts.filter((d) => cliff.daysAway <= d);
+  const isLeadFired = triggeredLeadDays.length > 0;
+  const isAlertFired = isPriceFloorFired || isLeadFired;
 
   const confirmAlert = () => {
     const v = parseFloat(alertInput);
     if (!isNaN(v) && v > 0) {
-      onSetAlert(asset.id, v);
+      if (alertMode === "PRICE_FLOOR") {
+        onSetAlert(asset.id, v);
+      } else if (onSetLeadAlert) {
+        onSetLeadAlert(asset.id, Math.max(1, Math.min(365, Math.round(v))));
+      }
       setShowAlertInput(false);
       setAlertInput("");
     }
@@ -158,15 +170,49 @@ export default function AssetCard({
   // Border styling using strict semantic tokens
   const cardBorderClass = isAlertFired
     ? "border-amber-300 dark:border-amber-500/50 ring-2 ring-amber-100/80 dark:ring-amber-900/30 bg-amber-50/20 dark:bg-amber-950/10"
-    : alertPrice !== undefined
+    : alertPrice !== undefined || leadDaysAlerts.length > 0
     ? "border-amber-200 dark:border-amber-700/50"
     : "border-slate-200/90 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700";
 
   // ── Alert input row ────────────────────────────────────────────────────────
-  const alertRow = !alertPrice ? (
-    showAlertInput ? (
-      <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-        <span className="text-[11px] font-medium text-slate-500 shrink-0">Floor $</span>
+  const alertRow = showAlertInput ? (
+    <div className="space-y-1.5" onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#1A1F2E] p-0.5 rounded-lg">
+        <button
+          type="button"
+          onClick={() => {
+            setAlertMode("PRICE_FLOOR");
+            setAlertInput(current.toFixed(0));
+          }}
+          className={`flex-1 py-1 text-[10px] font-semibold rounded-md transition-colors ${
+            alertMode === "PRICE_FLOOR"
+              ? "bg-white dark:bg-[#23283A] text-slate-900 dark:text-slate-100 shadow-xs"
+              : "text-slate-500 dark:text-slate-400"
+          }`}
+        >
+          Price Floor ($)
+        </button>
+        {onSetLeadAlert && (
+          <button
+            type="button"
+            onClick={() => {
+              setAlertMode("CLIFF_LEAD_DAYS");
+              setAlertInput("21");
+            }}
+            className={`flex-1 py-1 text-[10px] font-semibold rounded-md transition-colors ${
+              alertMode === "CLIFF_LEAD_DAYS"
+                ? "bg-white dark:bg-[#23283A] text-slate-900 dark:text-slate-100 shadow-xs"
+                : "text-slate-500 dark:text-slate-400"
+            }`}
+          >
+            Cliff Lead (Days)
+          </button>
+        )}
+      </div>
+      <div className="flex items-center gap-1.5">
+        <span className="text-[11px] font-medium text-slate-500 shrink-0">
+          {alertMode === "PRICE_FLOOR" ? "Floor $" : "Lead days"}
+        </span>
         <input
           type="number"
           value={alertInput}
@@ -178,7 +224,7 @@ export default function AssetCard({
               setAlertInput("");
             }
           }}
-          placeholder={current.toFixed(0)}
+          placeholder={alertMode === "PRICE_FLOOR" ? current.toFixed(0) : "21"}
           autoFocus
           className="flex-1 h-7 px-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1A1F2E] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-purple-500 min-w-0"
         />
@@ -201,34 +247,72 @@ export default function AssetCard({
           <X className="w-3.5 h-3.5" />
         </button>
       </div>
-    ) : (
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setShowAlertInput(true);
-          setAlertInput(current.toFixed(0));
-        }}
-        className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
-      >
-        <Bell className="w-3 h-3 text-slate-400" />
-        <span>Set price floor alert</span>
-      </button>
-    )
+    </div>
   ) : (
-    <div className="flex items-center justify-between" onClick={(e) => e.stopPropagation()}>
-      <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
-        <Bell className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-        Alert set at {fmt(alertPrice)}
-      </span>
-      <button
-        type="button"
-        aria-label="Clear alert"
-        onClick={() => onSetAlert(asset.id, null)}
-        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors p-0.5"
-      >
-        <X className="w-3.5 h-3.5" />
-      </button>
+    <div className="space-y-1.5" onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        {alertPrice !== undefined ? (
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
+            <Bell className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span>Floor {fmt(alertPrice)}</span>
+            <button
+              type="button"
+              aria-label="Clear price floor alert"
+              onClick={() => onSetAlert(asset.id, null)}
+              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors p-0.5"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        ) : null}
+
+        {leadDaysAlerts.length > 0 ? (
+          <div className="flex items-center gap-1 text-[11px] font-semibold text-purple-700 dark:text-purple-300">
+            <Clock className="w-3 h-3 text-purple-500 shrink-0" />
+            <span>Cliff {leadDaysAlerts.map((d) => `${d}d`).join(", ")}</span>
+            {onSetLeadAlert && (
+              <button
+                type="button"
+                aria-label="Clear cliff lead-time alert"
+                onClick={() => onSetLeadAlert(asset.id, null)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors p-0.5"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        ) : null}
+
+        {alertPrice === undefined && leadDaysAlerts.length === 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              setAlertMode("PRICE_FLOOR");
+              setShowAlertInput(true);
+              setAlertInput(current.toFixed(0));
+            }}
+            className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+          >
+            <Bell className="w-3 h-3 text-slate-400" />
+            <span>Set price floor or cliff alert</span>
+          </button>
+        )}
+
+        {(alertPrice !== undefined || leadDaysAlerts.length > 0) && (
+          <button
+            type="button"
+            onClick={() => {
+              const nextMode = alertPrice === undefined ? "PRICE_FLOOR" : "CLIFF_LEAD_DAYS";
+              setAlertMode(onSetLeadAlert ? nextMode : "PRICE_FLOOR");
+              setAlertInput(nextMode === "PRICE_FLOOR" ? current.toFixed(0) : "21");
+              setShowAlertInput(true);
+            }}
+            className="text-[11px] font-semibold text-slate-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors ml-auto"
+          >
+            + Rule
+          </button>
+        )}
+      </div>
     </div>
   );
 
@@ -280,7 +364,11 @@ export default function AssetCard({
         {isAlertFired && (
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-semibold">
             <BellRing className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-            <span>Floor hit (&le; {fmt(alertPrice ?? 0)})</span>
+            <span>
+              {isPriceFloorFired
+                ? `Floor hit (≤ ${fmt(alertPrice ?? 0)})`
+                : `Cliff reminder (≤ ${Math.min(...triggeredLeadDays)}d)`}
+            </span>
           </div>
         )}
 
@@ -372,7 +460,9 @@ export default function AssetCard({
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800">
           <BellRing className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
           <p className="text-xs font-semibold text-amber-800 dark:text-amber-300 flex-1">
-            Floor reached (&le; {fmt(alertPrice ?? 0)})
+            {isPriceFloorFired
+              ? `Floor reached (≤ ${fmt(alertPrice ?? 0)})`
+              : `Cliff reminder triggered (≤ ${Math.min(...triggeredLeadDays)}d)`}
           </p>
         </div>
       )}
