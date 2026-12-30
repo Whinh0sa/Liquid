@@ -32,6 +32,10 @@ router.use(requireAuth);
 
 import { STARTER_ASSETS } from "../services/starterAssets.js";
 import { fetchMarketSoldComps, calculateFairMarketValue } from "../services/pricingWorker.js";
+import {
+  evaluateAndDispatchAlertsForUser,
+  isAlertRuleTriggered,
+} from "../services/alertDispatcher.js";
 
 
 /** Compute daysAway from a stored cliffDate (UTC, integer, may be negative). */
@@ -180,8 +184,28 @@ router.post("/portfolio/sync-pricing", async (req, res) => {
     });
   }
 
-  req.log.info({ count: syncResults.length }, "Portfolio pricing synced");
-  res.json({ syncedCount: syncResults.length, results: syncResults });
+  let alertEvaluation = {
+    rulesEvaluated: 0,
+    rulesTriggered: 0,
+    deliveriesSent: 0,
+    deliveriesFailed: 0,
+    deliveriesSkipped: 0,
+  };
+  try {
+    alertEvaluation = await evaluateAndDispatchAlertsForUser(req.auth.dbUserId);
+  } catch (err) {
+    req.log.warn({ err }, "Alert evaluation during pricing sync failed");
+  }
+
+  req.log.info(
+    { count: syncResults.length, alertEvaluation },
+    "Portfolio pricing synced",
+  );
+  res.json({
+    syncedCount: syncResults.length,
+    results: syncResults,
+    alertEvaluation,
+  });
 });
 
 // ─── PATCH /api/portfolio/:id ─────────────────────────────────────────────────
@@ -298,9 +322,30 @@ router.get("/portfolio/:id/alerts", async (req, res) => {
 });
 
 // ─── POST /api/portfolio/:id/alerts ──────────────────────────────────────────
-const CreateAlertBody = z.object({
-  targetPrice: z.number().int().positive(),   // floor price in cents
-});
+const CreateAlertBody = z
+  .object({
+    ruleType: z.enum(["PRICE_FLOOR", "CLIFF_LEAD_DAYS"]).optional().default("PRICE_FLOOR"),
+    targetPrice: z.number().int().positive().nullable().optional(), // floor price in cents
+    leadDays: z.number().int().min(1).max(365).nullable().optional(), // days before cliffDate
+    severity: z.enum(["INFO", "WARNING", "CRITICAL"]).optional().default("WARNING"),
+    label: z.string().trim().max(160).nullable().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.ruleType === "PRICE_FLOOR" && (!data.targetPrice || data.targetPrice <= 0)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["targetPrice"],
+        message: "targetPrice (integer, cents) is required for PRICE_FLOOR rules",
+      });
+    }
+    if (data.ruleType === "CLIFF_LEAD_DAYS" && (!data.leadDays || data.leadDays <= 0)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["leadDays"],
+        message: "leadDays (integer 1-365) is required for CLIFF_LEAD_DAYS rules",
+      });
+    }
+  });
 
 router.post("/portfolio/:id/alerts", async (req, res) => {
   const { id } = req.params;
@@ -312,16 +357,33 @@ router.post("/portfolio/:id/alerts", async (req, res) => {
 
   const bodyResult = CreateAlertBody.safeParse(req.body);
   if (!bodyResult.success) {
-    res.status(400).json({ error: "targetPrice (integer, cents) is required" });
+    res.status(400).json({ error: bodyResult.error.flatten() });
     return;
   }
 
+  const data = bodyResult.data;
+
   const [alert] = await db
     .insert(priceAlerts)
-    .values({ assetId: id, targetPrice: bodyResult.data.targetPrice })
+    .values({
+      assetId: id,
+      ruleType: data.ruleType,
+      targetPrice: data.ruleType === "PRICE_FLOOR" ? (data.targetPrice ?? null) : null,
+      leadDays: data.ruleType === "CLIFF_LEAD_DAYS" ? (data.leadDays ?? null) : null,
+      severity: data.severity,
+      label: data.label ?? null,
+    })
     .returning();
 
-  req.log.info({ assetId: id, targetPrice: bodyResult.data.targetPrice }, "Price alert created");
+  req.log.info(
+    {
+      assetId: id,
+      ruleType: data.ruleType,
+      targetPrice: data.targetPrice,
+      leadDays: data.leadDays,
+    },
+    "Alert rule created",
+  );
   res.status(201).json(alert);
 });
 
@@ -329,6 +391,10 @@ router.post("/portfolio/:id/alerts", async (req, res) => {
 const PatchAlertBody = z.object({
   isActive: z.boolean().optional(),
   dismiss: z.literal(true).optional(),
+  targetPrice: z.number().int().positive().nullable().optional(),
+  leadDays: z.number().int().min(1).max(365).nullable().optional(),
+  severity: z.enum(["INFO", "WARNING", "CRITICAL"]).optional(),
+  label: z.string().trim().max(160).nullable().optional(),
 });
 
 router.patch("/portfolio/:id/alerts/:alertId", async (req, res) => {
@@ -341,17 +407,37 @@ router.patch("/portfolio/:id/alerts/:alertId", async (req, res) => {
 
   const bodyResult = PatchAlertBody.safeParse(req.body);
   if (!bodyResult.success) {
-    res.status(400).json({ error: "Provide isActive (bool) or dismiss:true" });
+    res.status(400).json({ error: bodyResult.error.flatten() });
     return;
   }
 
-  const updates: Partial<typeof priceAlerts.$inferInsert> = {};
+  const now = new Date();
+  const updates: Partial<typeof priceAlerts.$inferInsert> = {
+    updatedAt: now,
+  };
 
   if (bodyResult.data.dismiss) {
     updates.isActive = false;
-    updates.triggeredAt = new Date();
+    updates.dismissedAt = now;
+    updates.triggeredAt = now;
   } else if (typeof bodyResult.data.isActive === "boolean") {
     updates.isActive = bodyResult.data.isActive;
+    if (bodyResult.data.isActive) {
+      updates.dismissedAt = null;
+    }
+  }
+
+  if (bodyResult.data.targetPrice !== undefined) {
+    updates.targetPrice = bodyResult.data.targetPrice;
+  }
+  if (bodyResult.data.leadDays !== undefined) {
+    updates.leadDays = bodyResult.data.leadDays;
+  }
+  if (bodyResult.data.severity !== undefined) {
+    updates.severity = bodyResult.data.severity;
+  }
+  if (bodyResult.data.label !== undefined) {
+    updates.label = bodyResult.data.label;
   }
 
   const [updated] = await db
@@ -366,7 +452,7 @@ router.patch("/portfolio/:id/alerts/:alertId", async (req, res) => {
     return;
   }
 
-  req.log.info({ alertId, updates }, "Price alert updated");
+  req.log.info({ alertId, updates }, "Alert rule updated");
   res.json(updated);
 });
 
@@ -396,24 +482,41 @@ router.delete("/portfolio/:id/alerts/:alertId", async (req, res) => {
 
 // ─── GET /api/portfolio/alerts/triggered ─────────────────────────────────────
 router.get("/portfolio/alerts/triggered", async (req, res) => {
-  const triggered = await db
+  const activeRows = await db
     .select({
-      alertId: priceAlerts.id,
-      assetId: priceAlerts.assetId,
-      targetPrice: priceAlerts.targetPrice,
-      currentValue: assets.currentEstimatedValue,
-      model: assets.model,
+      rule: priceAlerts,
+      asset: assets,
     })
     .from(priceAlerts)
     .innerJoin(assets, eq(priceAlerts.assetId, assets.id))
     .where(
       and(
         eq(assets.userId, req.auth.dbUserId),
+        isNull(assets.deletedAt),
         eq(priceAlerts.isActive, true),
-        isNull(priceAlerts.triggeredAt),
-        lte(assets.currentEstimatedValue, priceAlerts.targetPrice),
+        isNull(priceAlerts.dismissedAt),
       ),
     );
+
+  const now = new Date();
+  const triggered = activeRows
+    .filter(({ rule, asset }) => isAlertRuleTriggered(rule, asset, now))
+    .map(({ rule, asset }) => ({
+      alertId: rule.id,
+      assetId: rule.assetId,
+      ruleType: rule.ruleType,
+      severity: rule.severity,
+      label: rule.label,
+      targetPrice: rule.targetPrice,
+      leadDays: rule.leadDays,
+      currentValue: asset.currentEstimatedValue,
+      daysAway: daysAwayFromCliff(asset.cliffDate),
+      projectedDrop: asset.projectedDrop,
+      cliffReason: asset.cliffReason ?? "Market event",
+      model: asset.model,
+      category: asset.category,
+      triggeredAt: rule.triggeredAt ?? now,
+    }));
 
   res.json({ triggered });
 });

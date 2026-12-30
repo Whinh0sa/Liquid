@@ -44,9 +44,11 @@ interface AssetLedgerGridProps {
   sellingIds: Set<string>;
   soldRecords: Map<string, SoldRecord>;
   priceAlerts: Map<string, number>;
+  leadDaysAlerts?: Map<string, number[]>;
   onSell: (id: string) => void;
   onOpen: (asset: LedgerAsset) => void;
   onSetAlert: (id: string, price: number | null) => void;
+  onSetLeadAlert?: (id: string, leadDays: number | null) => void;
 }
 
 type FilterTab = "all" | "window" | "urgent" | "exited";
@@ -59,9 +61,11 @@ export default function AssetLedgerGrid({
   sellingIds,
   soldRecords,
   priceAlerts,
+  leadDaysAlerts,
   onSell,
   onOpen,
   onSetAlert,
+  onSetLeadAlert,
 }: AssetLedgerGridProps) {
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -334,9 +338,11 @@ export default function AssetLedgerGrid({
                   isSelling={sellingIds.has(asset.id)}
                   soldRecord={soldRecords.get(asset.id)}
                   alertPrice={priceAlerts.get(asset.id)}
+                  leadDaysAlerts={leadDaysAlerts?.get(asset.id)}
                   onSell={onSell}
                   onOpen={onOpen}
                   onSetAlert={onSetAlert}
+                  onSetLeadAlert={onSetLeadAlert}
                   viewType={viewType}
                 />
               ))}

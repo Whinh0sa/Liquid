@@ -34,6 +34,7 @@ import LiquidationRadar from "@/components/LiquidationRadar";
 import SpatialScanModal from "@/components/SpatialScanModal";
 import AddItemModal from "@/components/AddItemModal";
 import { usePortfolio } from "@/hooks/usePortfolio";
+import { useAlerts } from "@/hooks/useAlerts";
 import EmptyPortfolio from "@/components/EmptyPortfolio";
 import { computeSellWindow } from "@/lib/sellWindow";
 import { computePortfolioHealth } from "@/lib/portfolioHealth";
@@ -65,8 +66,37 @@ export default function Home() {
   const [optimisticNetWorth, setOptimisticNetWorth] = useState<number | null>(null);
   const [sellingIds, setSellingIds] = useState<Set<string>>(new Set());
   const [soldRecords, setSoldRecords] = useState<Map<string, { saleValue: number; dropAvoided: number; soldAt: number }>>(new Map());
-  const [priceAlerts, setPriceAlerts] = useState<Map<string, number>>(new Map());
   const [drawerAsset, setDrawerAsset] = useState<PortfolioAsset | null>(null);
+  const {
+    priceFloorByAsset,
+    leadRulesByAsset,
+    triggeredRules,
+    createRule,
+    updateRule,
+    deleteRule,
+  } = useAlerts();
+
+  const priceAlerts = useMemo(() => {
+    const map = new Map<string, number>();
+    priceFloorByAsset.forEach((rule, assetId) => {
+      if (rule.targetPrice) {
+        map.set(assetId, rule.targetPrice / 100);
+      }
+    });
+    return map;
+  }, [priceFloorByAsset]);
+
+  const leadDaysAlerts = useMemo(() => {
+    const map = new Map<string, number[]>();
+    leadRulesByAsset.forEach((ruleList, assetId) => {
+      const days = ruleList
+        .map((r) => r.leadDays)
+        .filter((d): d is number => typeof d === "number" && d > 0)
+        .sort((a, b) => a - b);
+      if (days.length > 0) map.set(assetId, days);
+    });
+    return map;
+  }, [leadRulesByAsset]);
   const [showBatchModal, setShowBatchModal] = useState(false);
   const [showSpatialModal, setShowSpatialModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -147,14 +177,91 @@ export default function Home() {
     },
   });
 
-  const onSetAlert = useCallback((id: string, price: number | null) => {
-    setPriceAlerts((prev) => {
-      const next = new Map(prev);
-      if (price === null) next.delete(id);
-      else next.set(id, price);
-      return next;
-    });
-  }, []);
+  const onSetAlert = useCallback(
+    (id: string, price: number | null) => {
+      const existing = priceFloorByAsset.get(id);
+      if (price === null) {
+        if (existing) {
+          deleteRule.mutate(
+            { assetId: id, alertId: existing.id },
+            {
+              onSuccess: () => {
+                toast({
+                  title: "Price floor alert removed",
+                  description: "Alert rule deleted and synced.",
+                });
+              },
+            },
+          );
+        }
+        return;
+      }
+
+      const targetPriceCents = Math.round(price * 100);
+      if (existing) {
+        updateRule.mutate(
+          { assetId: id, alertId: existing.id, targetPrice: targetPriceCents, isActive: true },
+          {
+            onSuccess: () => {
+              toast({
+                title: "Price floor alert updated",
+                description: `Monitoring floor at ${formatCurrency(price)}.`,
+              });
+            },
+          },
+        );
+      } else {
+        createRule.mutate(
+          { assetId: id, ruleType: "PRICE_FLOOR", targetPrice: targetPriceCents, severity: "WARNING" },
+          {
+            onSuccess: () => {
+              toast({
+                title: "Price floor alert saved",
+                description: `Persisted alert at ${formatCurrency(price)} floor.`,
+              });
+            },
+          },
+        );
+      }
+    },
+    [priceFloorByAsset, createRule, updateRule, deleteRule, toast],
+  );
+
+  const onSetLeadAlert = useCallback(
+    (id: string, leadDays: number | null) => {
+      const existingList = leadRulesByAsset.get(id) ?? [];
+      if (leadDays === null) {
+        const first = existingList[0];
+        if (first) {
+          deleteRule.mutate(
+            { assetId: id, alertId: first.id },
+            {
+              onSuccess: () => {
+                toast({
+                  title: "Cliff reminder removed",
+                  description: "Lead-time rule deleted.",
+                });
+              },
+            },
+          );
+        }
+        return;
+      }
+
+      createRule.mutate(
+        { assetId: id, ruleType: "CLIFF_LEAD_DAYS", leadDays, severity: "WARNING" },
+        {
+          onSuccess: () => {
+            toast({
+              title: "Cliff lead-time rule saved",
+              description: `Reminder scheduled ${leadDays} days before depreciation cliff.`,
+            });
+          },
+        },
+      );
+    },
+    [leadRulesByAsset, createRule, deleteRule, toast],
+  );
 
   const handleSell = useCallback((id: string) => {
     const asset = portfolioById.get(id);
@@ -404,17 +511,29 @@ export default function Home() {
           </motion.div>
         )}
 
-        {firedAlerts.length > 0 && (
+        {(firedAlerts.length > 0 || triggeredRules.length > 0) && (
           <motion.div
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            className="flex items-center gap-2.5 px-4 py-3 rounded-xl border border-amber-200/70 dark:border-amber-800/50 bg-amber-50/50 dark:bg-amber-950/20"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 py-3 rounded-xl border border-amber-200/70 dark:border-amber-800/50 bg-amber-50/50 dark:bg-amber-950/20"
           >
-            <BellRing className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-            <p className="text-xs font-semibold text-amber-900 dark:text-amber-200 flex-1">
-              {firedAlerts.length} price floor {firedAlerts.length === 1 ? "alert has" : "alerts have"} been triggered by secondary market repricing.
-            </p>
+            <div className="flex items-center gap-2.5">
+              <BellRing className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                {Math.max(firedAlerts.length, triggeredRules.length)}{" "}
+                {Math.max(firedAlerts.length, triggeredRules.length) === 1
+                  ? "alert rule has"
+                  : "alert rules have"}{" "}
+                triggered across your configured price floors and cliff lead-time windows.
+              </p>
+            </div>
+            <Link
+              href="/alerts"
+              className="text-xs font-bold text-amber-800 dark:text-amber-400 hover:text-amber-950 dark:hover:text-amber-200 flex items-center gap-1 self-end sm:self-auto shrink-0 transition-colors"
+            >
+              Manage alerts &amp; channels <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </motion.div>
         )}
       </AnimatePresence>
@@ -428,9 +547,11 @@ export default function Home() {
         sellingIds={sellingIds}
         soldRecords={soldRecords}
         priceAlerts={priceAlerts}
+        leadDaysAlerts={leadDaysAlerts}
         onSell={handleSell}
         onOpen={(a) => setDrawerAsset(a as PortfolioAsset)}
         onSetAlert={onSetAlert}
+        onSetLeadAlert={onSetLeadAlert}
       />
 
       {/* ── Liquidation Intelligence: Heatmap, Opportunity Radar & Holding Cost ─ */}
