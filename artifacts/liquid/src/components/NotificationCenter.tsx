@@ -12,9 +12,11 @@ import {
 import { useGetPortfolio, getGetPortfolioQueryKey } from "@workspace/api-client-react";
 import { computeSellWindow } from "@/lib/sellWindow";
 import { formatCurrencyWhole } from "@/lib/currency";
-import { URGENCY_PILL } from "@/lib/urgency";
+import { getUrgencyPill } from "@/lib/urgency";
+import { useTheme } from "@/context/ThemeContext";
 
 export default function NotificationCenter() {
+  const { isDark } = useTheme();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -111,13 +113,13 @@ export default function NotificationCenter() {
                 <div className="p-8 text-center flex flex-col items-center gap-2">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500" />
                   <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">All Systems Nominal</p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-muted-foreground">
                     No urgent cliffs or price floor breaches active across your tracked assets.
                   </p>
                 </div>
               ) : (
                 notifications.map((n) => {
-                  const pill = URGENCY_PILL[n.sw.urgency];
+                  const pill = getUrgencyPill(n.sw.urgency, isDark);
                   const isUrgent = n.sw.urgency === "CLIFF" || n.sw.urgency === "URGENT";
 
                   return (
@@ -158,9 +160,9 @@ export default function NotificationCenter() {
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                           {n.depreciationCliff.reason}
                         </p>
-                        <div className="flex items-center justify-between mt-1 text-[10px] text-slate-400">
+                        <div className="flex items-center justify-between mt-1 text-[10px] text-muted-foreground">
                           <span>Cliff in {n.depreciationCliff.daysAway}d</span>
-                          <span className="font-mono font-semibold text-red-600 dark:text-red-400">
+                          <span className="font-mono font-semibold text-red-700 dark:text-red-400">
                             −{formatCurrencyWhole(n.drop)}
                           </span>
                         </div>

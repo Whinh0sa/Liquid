@@ -11,6 +11,8 @@
 import { Link } from "wouter";
 import { TrendingDown, Clock, ShieldCheck, Zap, Activity, Plus } from "lucide-react";
 import { formatCurrency as fmt } from "@/lib/currency";
+import { useTheme } from "@/context/ThemeContext";
+import { getThemeTokens } from "@/lib/tokens";
 
 export interface PortfolioKPIsProps {
   isLoading: boolean;
@@ -42,6 +44,8 @@ export default function PortfolioKPIs({
   onBatchSellClick,
   batchSellCount = 0,
 }: PortfolioKPIsProps) {
+  const { isDark } = useTheme();
+  const tokens = getThemeTokens(isDark);
   const isZeroInventory = !isLoading && itemCount === 0;
 
   return (
@@ -50,10 +54,10 @@ export default function PortfolioKPIs({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
               Asset Portfolio Valuation
             </span>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
               Live Resale Index
             </span>
           </div>
@@ -171,10 +175,10 @@ export default function PortfolioKPIs({
             <Clock className="w-3.5 h-3.5 text-rose-500" />
           </div>
           <div className="flex items-baseline gap-1.5 mt-0.5">
-            <span className="text-xl font-bold text-rose-600 dark:text-rose-400 font-poppins">
+            <span className="text-xl font-bold text-rose-700 dark:text-rose-400 font-poppins">
               {isLoading ? "..." : `-${fmt(dailyDecay)}`}
             </span>
-            <span className="text-xs text-slate-400 font-medium">/ day</span>
+            <span className="text-xs text-muted-foreground font-medium">/ day</span>
           </div>
           <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
             ~{fmt(dailyDecay * 30)}/mo portfolio decay
@@ -187,9 +191,9 @@ export default function PortfolioKPIs({
           const protectedVal = isZeroInventory ? 0 : Math.max(0, 100 - Math.min(100, Math.round(((atRiskTotal || 0) / Math.max(1, displayedNetWorth)) * 100)));
           const stableVal = isZeroInventory ? 0 : Math.max(0, 100 - Math.min(100, Math.round(((urgentCount || 0) / Math.max(1, itemCount)) * 100)));
           const ringsData = [
-            { label: "Portfolio Health", value: healthVal, color: "#7C3AED", track: "rgba(124, 58, 237, 0.15)", radius: 26 },
-            { label: "Capital Protected", value: protectedVal, color: "#10B981", track: "rgba(16, 185, 129, 0.15)", radius: 20 },
-            { label: "Stable Inventory", value: stableVal, color: "#F59E0B", track: "rgba(245, 158, 11, 0.15)", radius: 14 },
+            { label: "Portfolio Health", value: healthVal, color: tokens.brand.primary, track: isDark ? "rgba(167, 139, 250, 0.2)" : "rgba(124, 58, 237, 0.15)", radius: 26 },
+            { label: "Capital Protected", value: protectedVal, color: tokens.semantic.window.base, track: isDark ? "rgba(52, 211, 153, 0.2)" : "rgba(4, 120, 87, 0.15)", radius: 20 },
+            { label: "Stable Inventory", value: stableVal, color: tokens.semantic.urgent.base, track: isDark ? "rgba(251, 191, 36, 0.2)" : "rgba(180, 83, 9, 0.15)", radius: 14 },
           ];
 
           return (
@@ -238,21 +242,21 @@ export default function PortfolioKPIs({
 
                 <div className="flex flex-col gap-0.5 min-w-0">
                   <div className="flex items-center gap-1.5 text-[10px] font-medium text-slate-600 dark:text-slate-300 truncate">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#7C3AED] shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: tokens.brand.primary }} />
                     <span>Health: {healthScore.score}%</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-[10px] font-medium text-slate-600 dark:text-slate-300 truncate">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: tokens.semantic.window.base }} />
                     <span>Protected: {protectedVal}%</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-[10px] font-medium text-slate-600 dark:text-slate-300 truncate">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: tokens.semantic.urgent.base }} />
                     <span>Stable: {stableVal}%</span>
                   </div>
                 </div>
               </div>
 
-              <span className="text-[10px] font-bold text-purple-600 dark:text-purple-400 group-hover:underline">
+              <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 group-hover:underline">
                 Concentric Health Model &rarr;
               </span>
             </Link>

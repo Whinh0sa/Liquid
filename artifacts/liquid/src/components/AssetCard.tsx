@@ -23,7 +23,8 @@ import {
 } from "lucide-react";
 import { computeSellWindow } from "@/lib/sellWindow";
 import { formatCurrency as fmt } from "@/lib/currency";
-import { URGENCY_PILL } from "@/lib/urgency";
+import { getUrgencyPill } from "@/lib/urgency";
+import { useTheme } from "@/context/ThemeContext";
 import AssetImage from "@/components/ui/AssetImage";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -59,12 +60,12 @@ function RecoveryCard({
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mb-0.5">
+          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block mb-0.5">
             {asset.category}
           </span>
-          <h3 className="font-semibold text-slate-900 text-sm leading-tight">{asset.model}</h3>
+          <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm leading-tight">{asset.model}</h3>
         </div>
-        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">
+        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 shrink-0">
           <CheckCircle className="w-3 h-3" />
           PROTECTED
         </span>
@@ -72,40 +73,40 @@ function RecoveryCard({
 
       <div className="flex items-end justify-between gap-2 pt-1">
         <div>
-          <span className="text-[10px] font-medium text-slate-500 uppercase tracking-wider block mb-0.5">
+          <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider block mb-0.5">
             Realized Recovery
           </span>
-          <span className="font-poppins font-bold text-2xl text-emerald-600">{fmt(saleValue)}</span>
+          <span className="font-poppins font-bold text-2xl text-emerald-700 dark:text-emerald-400">{fmt(saleValue)}</span>
         </div>
         <div className="text-right">
-          <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block mb-0.5">
+          <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider block mb-0.5">
             Market If Kept
           </span>
-          <span className="font-poppins font-semibold text-base text-rose-400 line-through">
+          <span className="font-poppins font-semibold text-base text-rose-700 dark:text-rose-400 line-through">
             {fmt(wouldBeWorth)}
           </span>
         </div>
       </div>
 
       <div className="space-y-1">
-        <div className="h-2 bg-rose-100 rounded-full overflow-hidden">
+        <div className="h-2 bg-rose-100 dark:bg-rose-950/60 rounded-full overflow-hidden">
           <div
-            className="h-full rounded-full bg-emerald-500 transition-all duration-700"
+            className="h-full rounded-full bg-emerald-700 dark:bg-emerald-400 transition-all duration-700"
             style={{ width: `${Math.max(barPct, 6)}%` }}
           />
         </div>
-        <div className="flex justify-between text-[10px] font-medium text-slate-500">
+        <div className="flex justify-between text-[10px] font-medium text-muted-foreground">
           <span>Protected: {fmt(saleValue)}</span>
-          <span className="text-rose-600">Dropped: {fmt(wouldBeWorth)}</span>
+          <span className="text-rose-700 dark:text-rose-400">Dropped: {fmt(wouldBeWorth)}</span>
         </div>
       </div>
 
-      <div className="flex items-center justify-between pt-2 border-t border-emerald-100/80 mt-auto">
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100/70 text-emerald-800 text-xs font-bold">
-          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+      <div className="flex items-center justify-between pt-2 border-t border-emerald-100/80 dark:border-emerald-900/60 mt-auto">
+        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100/70 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold">
+          <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
           <span>+{fmt(dropAvoided)} saved from cliff</span>
         </div>
-        <span className="text-[11px] text-slate-400 font-medium">Exit complete</span>
+        <span className="text-[11px] text-muted-foreground font-medium">Exit complete</span>
       </div>
     </motion.div>
   );
@@ -131,6 +132,7 @@ export default function AssetCard({
   onSetAlert: (id: string, price: number | null) => void;
   viewType?: "tiles" | "list";
 }) {
+  const { isDark } = useTheme();
   const [showAlertInput, setShowAlertInput] = useState(false);
   const [alertInput, setAlertInput] = useState("");
 
@@ -143,7 +145,7 @@ export default function AssetCard({
   if (isSelling || isSold) return <RecoveryCard asset={asset} soldRecord={soldRecord} />;
 
   const sellWindow = computeSellWindow(cliff.daysAway, cliff.projectedDrop / 100);
-  const urgencyPill = URGENCY_PILL[sellWindow.urgency];
+  const urgencyPill = getUrgencyPill(sellWindow.urgency, isDark);
   const isAlertFired = alertPrice !== undefined && current <= alertPrice;
 
   const confirmAlert = () => {
@@ -209,9 +211,9 @@ export default function AssetCard({
           setShowAlertInput(true);
           setAlertInput(current.toFixed(0));
         }}
-        className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+        className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
       >
-        <Bell className="w-3 h-3 text-slate-400" />
+        <Bell className="w-3 h-3 text-muted-foreground" />
         <span>Set price floor alert</span>
       </button>
     )
@@ -253,7 +255,7 @@ export default function AssetCard({
           />
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-0.5">
-              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+              <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
                 {asset.category}
               </span>
               <span
@@ -267,11 +269,11 @@ export default function AssetCard({
                 {urgencyPill.label}
               </span>
             </div>
-            <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm leading-tight group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors truncate">
+            <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm leading-tight group-hover:text-purple-700 dark:group-hover:text-purple-400 transition-colors truncate">
               {asset.model}
             </h3>
-            <p className="text-xs text-slate-400 mt-1 flex items-center gap-1.5">
-              <Clock className="w-3 h-3 text-slate-400" />
+            <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5">
+              <Clock className="w-3 h-3 text-muted-foreground" />
               <span>Cliff in {cliff.daysAway}d: drops −{fmt(cliff.projectedDrop / 100)}</span>
             </p>
           </div>
@@ -291,7 +293,7 @@ export default function AssetCard({
             </span>
             <span
               className={`text-xs font-semibold inline-flex items-center gap-0.5 ${
-                pnl < 0 ? "text-rose-500" : "text-emerald-600 dark:text-emerald-400"
+                pnl < 0 ? "text-rose-700 dark:text-rose-400" : "text-emerald-700 dark:text-emerald-400"
               }`}
             >
               {pnl < 0 ? <TrendingDown className="w-3 h-3" /> : <TrendingUp className="w-3 h-3" />}
@@ -305,8 +307,7 @@ export default function AssetCard({
               type="button"
               aria-label={`Sell ${asset.model} now`}
               onClick={() => onSell(asset.id)}
-              className="h-8 px-3 rounded-xl text-xs font-bold text-white transition-all hover:opacity-90"
-              style={{ backgroundColor: "#059669" }}
+              className="btn-sell h-8 px-3 rounded-xl text-xs"
             >
               Sell Now
             </button>
@@ -359,10 +360,10 @@ export default function AssetCard({
 
       <div className="flex items-start justify-between gap-2">
         <div>
-          <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mb-0.5">
+          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block mb-0.5">
             {asset.category}
           </span>
-          <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm leading-tight group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors line-clamp-1">
+          <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm leading-tight group-hover:text-purple-700 dark:group-hover:text-purple-400 transition-colors line-clamp-1">
             {asset.model}
           </h3>
         </div>
@@ -381,7 +382,7 @@ export default function AssetCard({
         <span className="font-poppins font-bold text-2xl text-slate-900 dark:text-slate-100">{fmt(current)}</span>
         <span
           className={`text-xs font-semibold flex items-center gap-0.5 ${
-            pnl < 0 ? "text-rose-500" : "text-emerald-600 dark:text-emerald-400"
+            pnl < 0 ? "text-rose-700 dark:text-rose-400" : "text-emerald-700 dark:text-emerald-400"
           }`}
         >
           {pnl < 0 ? <TrendingDown className="w-3 h-3" /> : <TrendingUp className="w-3 h-3" />}
@@ -390,12 +391,12 @@ export default function AssetCard({
         </span>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800/80">
-        <div className="flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-400">
-          <Clock className="w-3 h-3 text-slate-400" />
+      <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t border-slate-100 dark:border-slate-800/80">
+        <div className="flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+          <Clock className="w-3 h-3 text-muted-foreground" />
           <span>{sellWindow.sellByLabel}</span>
         </div>
-        <span className="text-[11px] text-rose-500 font-medium">
+        <span className="text-[11px] text-rose-700 dark:text-rose-400 font-medium">
           −{fmt(cliff.projectedDrop / 100)} in {cliff.daysAway}d
         </span>
       </div>
@@ -405,8 +406,7 @@ export default function AssetCard({
           type="button"
           aria-label={`Sell ${asset.model} now`}
           onClick={() => onSell(asset.id)}
-          className="flex-1 h-8 rounded-xl text-xs font-bold text-white transition-all hover:opacity-90"
-          style={{ backgroundColor: "#059669" }}
+          className="btn-sell flex-1 h-8 rounded-xl text-xs"
         >
           Sell Now
         </button>

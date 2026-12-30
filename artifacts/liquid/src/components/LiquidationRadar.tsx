@@ -10,7 +10,8 @@
 import { BarChart2, Zap, Clock, TrendingDown, ArrowRight } from "lucide-react";
 import { computeSellWindow } from "@/lib/sellWindow";
 import { formatCurrency as fmt } from "@/lib/currency";
-import { URGENCY_PILL, URGENCY_HEAT } from "@/lib/urgency";
+import { getUrgencyPill, getUrgencyHeat } from "@/lib/urgency";
+import { useTheme } from "@/context/ThemeContext";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface RadarAsset {
@@ -48,6 +49,7 @@ function HeatmapPanel({
   portfolio: RadarAsset[];
   onOpenAsset: (a: RadarAsset) => void;
 }) {
+  const { isDark } = useTheme();
   return (
     <div className="bg-white dark:bg-[#131722] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:shadow-none flex flex-col justify-between">
       <div>
@@ -65,12 +67,12 @@ function HeatmapPanel({
           {isLoading ? (
             <Skeleton />
           ) : portfolio.length === 0 ? (
-            <p className="text-xs text-slate-400 py-6 text-center">No assets currently tracked</p>
+            <p className="text-xs text-muted-foreground py-6 text-center">No assets currently tracked</p>
           ) : (
             portfolio.slice(0, 4).map((a) => {
               const sw = computeSellWindow(a.depreciationCliff.daysAway, a.depreciationCliff.projectedDrop / 100);
               const pct = Math.max(8, Math.min(100, (1 - a.depreciationCliff.daysAway / 180) * 100));
-              const heatColor = URGENCY_HEAT[sw.urgency];
+              const heatColor = getUrgencyHeat(sw.urgency, isDark);
 
               return (
                 <div
@@ -111,6 +113,7 @@ function OpportunityRadarPanel({
   windowOpenCount: number;
   onOpenAsset: (a: RadarAsset) => void;
 }) {
+  const { isDark } = useTheme();
   const actionable = portfolio.filter((a) => {
     const sw = computeSellWindow(a.depreciationCliff.daysAway, a.depreciationCliff.projectedDrop / 100);
     return sw.urgency === "WINDOW" || sw.urgency === "URGENT";
@@ -133,14 +136,14 @@ function OpportunityRadarPanel({
           {isLoading ? (
             <Skeleton />
           ) : actionable.length === 0 ? (
-            <div className="py-8 text-center text-slate-400">
+            <div className="py-8 text-center text-muted-foreground">
               <p className="text-xs">No urgent sell windows open today</p>
-              <p className="text-[11px] mt-1 text-slate-400">All tracked items are currently within safe hold bands.</p>
+              <p className="text-[11px] mt-1 text-muted-foreground">All tracked items are currently within safe hold bands.</p>
             </div>
           ) : (
             actionable.slice(0, 3).map((a) => {
               const sw = computeSellWindow(a.depreciationCliff.daysAway, a.depreciationCliff.projectedDrop / 100);
-              const pill = URGENCY_PILL[sw.urgency];
+              const pill = getUrgencyPill(sw.urgency, isDark);
 
               return (
                 <div
@@ -169,7 +172,7 @@ function OpportunityRadarPanel({
         </div>
       </div>
 
-      <p className="text-[11px] text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800 mt-4">
+      <p className="text-[11px] text-muted-foreground pt-3 border-t border-slate-100 dark:border-slate-800 mt-4">
         Exiting within the optimal window locks in top secondary market pricing.
       </p>
     </div>
@@ -209,21 +212,21 @@ function HoldingCostPanel({
 
         <div className="space-y-2.5">
           <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-[#1A1F2E] border border-slate-100 dark:border-slate-800">
-            <span className="text-xs font-medium text-slate-600 dark:text-slate-400">Daily amortized decay</span>
-            <span className="text-xs font-bold text-rose-600 dark:text-rose-400 font-poppins">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Daily amortized decay</span>
+            <span className="text-xs font-bold text-rose-700 dark:text-rose-400 font-poppins">
               -{fmt(calculatedDecay)}/day
             </span>
           </div>
 
           <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-[#1A1F2E] border border-slate-100 dark:border-slate-800">
-            <span className="text-xs font-medium text-slate-600 dark:text-slate-400">30-day projected loss</span>
-            <span className="text-xs font-bold text-amber-600 dark:text-amber-400 font-poppins">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300">30-day projected loss</span>
+            <span className="text-xs font-bold text-amber-800 dark:text-amber-400 font-poppins">
               -{fmt(calculatedDecay * 30)}
             </span>
           </div>
 
           <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-[#1A1F2E] border border-slate-100 dark:border-slate-800">
-            <span className="text-xs font-medium text-slate-600 dark:text-slate-400">Cliff downside at risk</span>
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Cliff downside at risk</span>
             <span className="text-xs font-bold text-slate-900 dark:text-slate-100 font-poppins">
               {fmt(atRisk)}
             </span>
@@ -231,7 +234,7 @@ function HoldingCostPanel({
         </div>
       </div>
 
-      <p className="text-[11px] text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800 mt-4 leading-relaxed">
+      <p className="text-[11px] text-muted-foreground pt-3 border-t border-slate-100 dark:border-slate-800 mt-4 leading-relaxed">
         Calculates secondary depreciation momentum across active inventory.
       </p>
     </div>

@@ -64,9 +64,9 @@ export default function AssetImage({
           ].join(" ")}
         />
       ) : (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-100 text-slate-400 gap-1.5 p-2">
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-100 dark:bg-[#1A1F2E] text-slate-600 dark:text-slate-300 gap-1.5 p-2">
           <Package className="w-6 h-6 stroke-[1.5]" />
-          <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+          <span className="text-[10px] font-medium uppercase tracking-wider text-slate-600 dark:text-slate-300">
             {category ?? "Hardware"}
           </span>
         </div>

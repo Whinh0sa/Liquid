@@ -17,6 +17,7 @@ import ExitListingModal from "@/components/ExitListingModal";
 import AssetImage from "@/components/ui/AssetImage";
 import { triggerActionFeedback } from "@/lib/feedback";
 import { BRAND } from "@/lib/tokens";
+import { useTheme } from "@/context/ThemeContext";
 
 // Sub-components
 import { StatTile } from "./drawer/StatTile";
@@ -45,43 +46,51 @@ export interface AssetDrawerProps {
 
 const URGENCY_CONFIG: Record<
   UrgencyLevel,
-  { bg: string; border: string; text: string; badge: string; badgeBg: string; label: string }
+  {
+    containerClass: string;
+    textClass: string;
+    iconClass: string;
+    badgeClass: string;
+    valueClass: string;
+    label: string;
+  }
 > = {
   PLANNED: {
-    bg: "#F8FAFC",
-    border: "#E2E8F0",
-    text: "#334155",
-    badge: "#64748B",
-    badgeBg: "#F1F5F9",
+    containerClass: "bg-slate-50 dark:bg-[#1A1F2E] border border-slate-200 dark:border-slate-800",
+    textClass: "text-slate-700 dark:text-slate-200",
+    iconClass: "text-slate-600 dark:text-slate-300",
+    badgeClass: "bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200",
+    valueClass: "text-slate-800 dark:text-slate-100",
     label: "Plan Ahead",
   },
   WINDOW: {
-    bg: "#ECFDF5",
-    border: "#A7F3D0",
-    text: "#065F46",
-    badge: "#059669",
-    badgeBg: "#D1FAE5",
+    containerClass: "bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60",
+    textClass: "text-emerald-900 dark:text-emerald-200",
+    iconClass: "text-emerald-700 dark:text-emerald-400",
+    badgeClass: "bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200",
+    valueClass: "text-emerald-700 dark:text-emerald-400",
     label: "Optimal Window Open",
   },
   URGENT: {
-    bg: "#FFFBEB",
-    border: "#FDE68A",
-    text: "#92400E",
-    badge: "#D97706",
-    badgeBg: "#FEF3C7",
+    containerClass: "bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60",
+    textClass: "text-amber-900 dark:text-amber-200",
+    iconClass: "text-amber-700 dark:text-amber-400",
+    badgeClass: "bg-amber-100 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200",
+    valueClass: "text-amber-700 dark:text-amber-400",
     label: "Urgent Cliff",
   },
   CLIFF: {
-    bg: "#FEF2F2",
-    border: "#FECACA",
-    text: "#DC2626",
-    badge: "#DC2626",
-    badgeBg: "#FEE2E2",
+    containerClass: "bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60",
+    textClass: "text-red-900 dark:text-red-200",
+    iconClass: "text-red-700 dark:text-red-400",
+    badgeClass: "bg-red-100 dark:bg-red-900/60 text-red-900 dark:text-red-200",
+    valueClass: "text-red-700 dark:text-red-400",
     label: "Window Closed",
   },
 };
 
 export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSelling }: AssetDrawerProps) {
+  useTheme();
   type SellStage = "idle" | "processing" | "success";
   const [sellStage, setSellStage] = useState<SellStage>("idle");
   const [sellOffsetDays, setSellOffsetDays] = useState(0);
@@ -190,7 +199,7 @@ export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSell
             {/* Header */}
             <div className="flex items-start justify-between px-6 pt-6 pb-5 border-b border-gray-100 dark:border-slate-800">
               <div>
-                <p className="text-xs text-gray-400 dark:text-slate-400 font-medium uppercase tracking-wider mb-1">
+                <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">
                   {asset.category}
                 </p>
                 <h2 className="font-poppins font-bold text-xl text-gray-900 dark:text-slate-100 leading-tight">
@@ -202,7 +211,7 @@ export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSell
                 aria-label="Close asset details"
                 onClick={onClose}
                 data-testid="btn-close-drawer"
-                className="mt-1 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-[#1A1F2E] transition-colors text-gray-400 hover:text-gray-600 dark:hover:text-slate-200"
+                className="mt-1 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-[#1A1F2E] transition-colors text-muted-foreground hover:text-gray-700 dark:hover:text-slate-200"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -224,41 +233,37 @@ export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSell
               {/* Valuation Overview */}
               <div className="flex items-end justify-between">
                 <div>
-                  <p className="text-xs text-gray-400 dark:text-slate-400 font-medium mb-1">Current Estimated Value</p>
+                  <p className="text-xs text-muted-foreground font-medium mb-1">Current Estimated Value</p>
                   <p className="font-poppins font-bold text-3xl text-gray-900 dark:text-slate-100">{fmt(currentValue)}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-xs text-gray-400 dark:text-slate-400 font-medium mb-1">Since Purchase</p>
-                  <p className={`text-lg font-bold ${isDown ? "text-red-500" : "text-emerald-500 dark:text-emerald-400"}`}>
+                  <p className="text-xs text-muted-foreground font-medium mb-1">Since Purchase</p>
+                  <p className={`text-lg font-bold ${isDown ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>
                     {totalPnl >= 0 ? "+" : ""}
                     {totalPnl.toFixed(1)}%
                   </p>
-                  <p className="text-xs text-gray-400 dark:text-slate-500">{fmt(purchaseValue)} baseline</p>
+                  <p className="text-xs text-muted-foreground">{fmt(purchaseValue)} baseline</p>
                 </div>
               </div>
 
               {/* Best Time to Sell Urgency Banner */}
               {sellWindow && urgencyConf && (
-                <div
-                  className="rounded-xl p-4"
-                  style={{ backgroundColor: urgencyConf.bg, border: `1px solid ${urgencyConf.border}` }}
-                >
+                <div className={`rounded-xl p-4 ${urgencyConf.containerClass}`}>
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-2">
-                      <Clock className="w-4 h-4" style={{ color: urgencyConf.badge }} />
-                      <span className="text-sm font-bold" style={{ color: urgencyConf.text }}>
+                      <Clock className={`w-4 h-4 ${urgencyConf.iconClass}`} />
+                      <span className={`text-sm font-bold ${urgencyConf.textClass}`}>
                         Best Time to Sell
                       </span>
                     </div>
                     <span
-                      className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full"
-                      style={{ color: urgencyConf.badge, backgroundColor: urgencyConf.badgeBg }}
+                      className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ${urgencyConf.badgeClass}`}
                     >
                       {urgencyConf.label}
                     </span>
                   </div>
 
-                  <p className="text-xs leading-relaxed" style={{ color: urgencyConf.text }}>
+                  <p className={`text-xs leading-relaxed ${urgencyConf.textClass}`}>
                     {sellWindow.urgency === "CLIFF"
                       ? "Depreciation cliff has already passed. Liquidation value is now trading at secondary floor."
                       : sellWindow.urgency === "URGENT"
@@ -281,27 +286,27 @@ export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSell
               {/* Stats Grid */}
               <div className="grid grid-cols-2 gap-3">
                 <StatTile
-                  icon={<Calendar className="w-4 h-4 text-amber-500" />}
+                  icon={<Calendar className="w-4 h-4 text-amber-600 dark:text-amber-400" />}
                   label="Recommended Sell By"
                   value={sellWindow ? sellWindow.sellByLabel : "—"}
                   sub={sellWindow?.urgency === "WINDOW" ? "Window open now" : `Cliff: +${daysAway}d`}
-                  valueColor={urgencyConf?.badge ?? "#1F2937"}
+                  valueClassName={urgencyConf?.valueClass}
                 />
                 <StatTile
-                  icon={<DollarSign className="w-4 h-4 text-red-500" />}
+                  icon={<DollarSign className="w-4 h-4 text-red-600 dark:text-red-400" />}
                   label="At-Risk Value"
                   value={fmt(dropDollars)}
                   sub="if held through cliff"
-                  valueColor="#EF4444"
+                  valueClassName="text-red-700 dark:text-red-400"
                 />
                 <StatTile
-                  icon={<TrendingDown className="w-4 h-4 text-gray-400" />}
+                  icon={<TrendingDown className="w-4 h-4 text-muted-foreground" />}
                   label="Post-Cliff Floor"
                   value={fmt(Math.max(0, currentValue - dropDollars))}
                   sub="estimated floor price"
                 />
                 <StatTile
-                  icon={<CheckCircle className="w-4 h-4 text-emerald-500" />}
+                  icon={<CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
                   label="Window Duration"
                   value={sellWindow ? `${Math.max(0, sellWindow.windowEndDay - sellWindow.windowStartDay)}d` : "—"}
                   sub={
@@ -311,7 +316,7 @@ export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSell
                         ? `Opens in ${sellWindow.daysUntilWindow}d`
                         : "Closed"
                   }
-                  valueColor={urgencyConf?.badge ?? "#1F2937"}
+                  valueClassName={urgencyConf?.valueClass}
                 />
               </div>
 
@@ -359,7 +364,7 @@ export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSell
             {/* Sticky Action Footer */}
             <div className="px-6 pb-6 pt-4 border-t border-gray-100 dark:border-slate-800 space-y-3">
               {isAlreadySold ? (
-                <div className="w-full h-14 flex items-center justify-center rounded-xl text-sm font-semibold text-red-500 bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900/50">
+                <div className="w-full h-14 flex items-center justify-center rounded-xl text-sm font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900/50">
                   {asset.status === "LIQUIDATE" ? "Sale pending…" : "In transit"}
                 </div>
               ) : (
@@ -373,9 +378,9 @@ export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSell
                     style={{
                       backgroundColor:
                         sellStage === "processing"
-                          ? "#9CA3AF"
+                          ? "#475569"
                           : sellStage === "success"
-                            ? "#059669"
+                            ? "#047857"
                             : BRAND.primary,
                       color: "#FFFFFF",
                       cursor: sellStage !== "idle" ? "not-allowed" : "pointer",
@@ -403,7 +408,7 @@ export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSell
                         key="success-msg"
                         initial={{ opacity: 0, y: -4 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="text-center text-xs text-emerald-600 font-semibold mt-2"
+                        className="text-center text-xs text-emerald-700 dark:text-emerald-400 font-semibold mt-2"
                       >
                         Sale confirmed — funds will be transferred within 1–2 business days.
                       </motion.p>
@@ -412,7 +417,7 @@ export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSell
                         key="processing-msg"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
-                        className="text-center text-xs text-gray-400 mt-2"
+                        className="text-center text-xs text-muted-foreground mt-2"
                       >
                         Submitting your liquidation order…
                       </motion.p>
@@ -421,7 +426,7 @@ export default function AssetDrawer({ asset, onClose, onSell, isSelling: _isSell
                         key="idle-msg"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
-                        className="text-center text-xs text-gray-400 mt-2"
+                        className="text-center text-xs text-muted-foreground mt-2"
                       >
                         {sellWindow?.sellByLabel ?? `Avoid the projected ${fmt(dropDollars)} loss`}
                       </motion.p>

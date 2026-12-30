@@ -26,13 +26,15 @@ import AppLayout from "@/components/AppLayout";
 import AssetDrawer from "@/components/AssetDrawer";
 import { computeSellWindow, type UrgencyLevel } from "@/lib/sellWindow";
 import { formatCurrencyWhole } from "@/lib/currency";
-import { URGENCY_PILL } from "@/lib/urgency";
+import { getUrgencyPill } from "@/lib/urgency";
+import { useTheme } from "@/context/ThemeContext";
 import AssetImage from "@/components/ui/AssetImage";
 import { useToast } from "@/hooks/use-toast";
 
 type AlertFilter = "ALL" | "ACTIONABLE" | "MONITORING";
 
 export default function Alerts() {
+  const { isDark } = useTheme();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { data, isLoading } = usePortfolio();
@@ -192,21 +194,21 @@ export default function Alerts() {
                 <card.icon className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">
+                <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
                   {card.label}
                 </p>
                 <p
                   className={`font-poppins font-bold text-xl sm:text-2xl tracking-tight ${
                     card.tone === "crimson"
-                      ? "text-red-600 dark:text-red-400"
+                      ? "text-red-700 dark:text-red-400"
                       : card.tone === "emerald"
-                      ? "text-emerald-600 dark:text-emerald-400"
+                      ? "text-emerald-700 dark:text-emerald-400"
                       : "text-slate-900 dark:text-slate-100"
                   }`}
                 >
                   {card.value}
                 </p>
-                <p className="text-[11px] text-slate-400">{card.sub}</p>
+                <p className="text-[11px] text-muted-foreground">{card.sub}</p>
               </div>
             </motion.div>
           ))}
@@ -271,16 +273,16 @@ export default function Alerts() {
             </div>
           ) : filteredAlerts.length === 0 ? (
             <div className="p-12 text-center flex flex-col items-center gap-2">
-              <CheckCircle className="w-8 h-8 text-emerald-500" />
+              <CheckCircle className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
               <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">No active alerts match criteria</p>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted-foreground">
                 All portfolio assets are stable or outside the active filter criteria.
               </p>
             </div>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {filteredAlerts.map((a, i) => {
-                const pill = URGENCY_PILL[a.sw.urgency];
+                const pill = getUrgencyPill(a.sw.urgency, isDark);
                 const isUrgent = a.sw.urgency === "CLIFF" || a.sw.urgency === "URGENT";
                 const isWindow = a.sw.urgency === "WINDOW";
 
@@ -328,7 +330,7 @@ export default function Alerts() {
                             Cliff hits in {a.depreciationCliff.daysAway} days
                           </span>
                         </p>
-                        <p className="text-[11px] text-slate-400 mt-0.5">
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
                           {a.sw.sellByLabel}
                         </p>
                       </div>
@@ -340,10 +342,10 @@ export default function Alerts() {
                         <p className="text-xs font-mono font-bold text-slate-900 dark:text-slate-100">
                           {formatCurrencyWhole(a.current)}
                         </p>
-                        <p className="text-[11px] font-mono font-semibold text-red-600 dark:text-red-400">
+                        <p className="text-[11px] font-mono font-semibold text-red-700 dark:text-red-400">
                           −{formatCurrencyWhole(a.drop)} (−{a.dropPct.toFixed(0)}%)
                         </p>
-                        <p className="text-[10px] text-slate-400">At-risk cliff drop</p>
+                        <p className="text-[10px] text-muted-foreground">At-risk cliff drop</p>
                       </div>
 
                       <button

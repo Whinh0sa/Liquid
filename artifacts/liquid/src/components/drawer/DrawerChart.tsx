@@ -11,6 +11,8 @@ import {
 } from "recharts";
 import { formatCurrency } from "@/lib/currency";
 import type { ChartPoint } from "@/lib/sellWindow";
+import { useTheme } from "@/context/ThemeContext";
+import { getThemeTokens } from "@/lib/tokens";
 
 export function CustomTooltip({
   active,
@@ -32,8 +34,8 @@ export function CustomTooltip({
       <p className="text-sm font-bold text-gray-900 dark:text-slate-100">
         {formatCurrency(payload[0].value)}
       </p>
-      {isCliff && <p className="text-[10px] text-red-500 mt-1">Value drops sharply here</p>}
-      {isWindow && <p className="text-[10px] text-emerald-600 mt-1">Best price-to-risk balance</p>}
+      {isCliff && <p className="text-[10px] text-red-700 dark:text-red-400 mt-1">Value drops sharply here</p>}
+      {isWindow && <p className="text-[10px] text-emerald-700 dark:text-emerald-400 mt-1">Best price-to-risk balance</p>}
     </div>
   );
 }
@@ -51,21 +53,29 @@ export function DrawerChart({
   windowEndLabel,
   cliffLabel,
 }: DrawerChartProps) {
+  const { isDark } = useTheme();
+  const tokens = getThemeTokens(isDark);
+  const gridStroke = isDark ? "#23283A" : "#E2E8F0";
+  const tickFill = tokens.canvas.textMuted;
+  const windowLabelFill = tokens.semantic.window.base;
+  const cliffLabelFill = tokens.semantic.cliff.base;
+  const nowLabelFill = isDark ? "#93C5FD" : "#1D4ED8";
+
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-200">Price Trajectory</h3>
-        <div className="flex items-center gap-3 text-[10px] text-gray-400 font-medium">
+        <div className="flex items-center gap-3 text-[10px] text-muted-foreground font-medium">
           <span className="flex items-center gap-1">
-            <span className="w-3 h-0.5 bg-red-400 inline-block rounded" />
+            <span className="w-3 h-0.5 bg-red-600 dark:bg-red-400 inline-block rounded" />
             Actual
           </span>
           <span className="flex items-center gap-1">
             <span
-              className="w-3 h-0.5 bg-orange-300 inline-block rounded"
+              className="w-3 h-0.5 bg-amber-600 dark:bg-amber-400 inline-block rounded"
               style={{
                 backgroundImage:
-                  "repeating-linear-gradient(90deg,#f97316 0,#f97316 3px,transparent 3px,transparent 6px)",
+                  "repeating-linear-gradient(90deg,#d97706 0,#d97706 3px,transparent 3px,transparent 6px)",
                 height: 1,
               }}
             />
@@ -74,7 +84,7 @@ export function DrawerChart({
           <span className="flex items-center gap-1">
             <span
               className="w-3 h-2 rounded-sm inline-block"
-              style={{ backgroundColor: "rgba(16,185,129,0.15)" }}
+              style={{ backgroundColor: "rgba(4,120,87,0.22)" }}
             />
             Sell window
           </span>
@@ -83,7 +93,7 @@ export function DrawerChart({
       <div className="h-[200px] w-full">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={chartData} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
 
             {/* Sell window highlight — green band */}
             {windowStartLabel && windowEndLabel && (
@@ -97,7 +107,7 @@ export function DrawerChart({
                 label={{
                   value: "Sell window",
                   position: "insideTop",
-                  fill: "#10B981",
+                  fill: windowLabelFill,
                   fontSize: 9,
                   fontFamily: "Inter",
                   fontWeight: 600,
@@ -124,7 +134,7 @@ export function DrawerChart({
               label={{
                 value: "⚠ Cliff",
                 position: "top",
-                fill: "#EF4444",
+                fill: cliffLabelFill,
                 fontSize: 9,
                 fontFamily: "Montserrat",
                 fontWeight: 700,
@@ -134,12 +144,12 @@ export function DrawerChart({
             {/* Today divider */}
             <ReferenceLine
               x="Today"
-              stroke="rgba(37,99,235,0.3)"
+              stroke="rgba(37,99,235,0.4)"
               strokeDasharray="2 3"
               label={{
                 value: "Now",
                 position: "top",
-                fill: "#2563EB",
+                fill: nowLabelFill,
                 fontSize: 9,
                 fontFamily: "Inter",
               }}
@@ -147,7 +157,7 @@ export function DrawerChart({
 
             <XAxis
               dataKey="label"
-              tick={{ fill: "#9CA3AF", fontSize: 9, fontFamily: "Inter" }}
+              tick={{ fill: tickFill, fontSize: 9, fontFamily: "Inter" }}
               tickLine={false}
               axisLine={false}
               interval={0}
@@ -157,7 +167,7 @@ export function DrawerChart({
               tickFormatter={(v: string) => v.replace(" cliff", "").replace(" ★", "★")}
             />
             <YAxis
-              tick={{ fill: "#9CA3AF", fontSize: 10, fontFamily: "Inter" }}
+              tick={{ fill: tickFill, fontSize: 10, fontFamily: "Inter" }}
               tickLine={false}
               axisLine={false}
               tickFormatter={(v: number) => `$${v >= 1000 ? (v / 1000).toFixed(1) + "k" : v}`}

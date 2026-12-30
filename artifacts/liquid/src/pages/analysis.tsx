@@ -27,13 +27,15 @@ import { computeSellWindow, type UrgencyLevel } from "@/lib/sellWindow";
 import AppLayout from "@/components/AppLayout";
 import AssetDrawer from "@/components/AssetDrawer";
 import { formatCurrencyWhole } from "@/lib/currency";
-import { URGENCY_PILL } from "@/lib/urgency";
+import { getUrgencyPill } from "@/lib/urgency";
+import { useTheme } from "@/context/ThemeContext";
 import AssetImage from "@/components/ui/AssetImage";
 import { useToast } from "@/hooks/use-toast";
 
 type FilterTab = "ALL" | UrgencyLevel;
 
 export default function Analysis() {
+  const { isDark } = useTheme();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { data, isLoading } = usePortfolio();
@@ -213,7 +215,7 @@ export default function Analysis() {
                 >
                   {s.value}
                 </p>
-                <p className="text-[11px] text-slate-400 mt-0.5">{s.sub}</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">{s.sub}</p>
               </div>
             </motion.div>
           ))}
@@ -282,9 +284,9 @@ export default function Analysis() {
             </div>
           ) : filteredAssets.length === 0 ? (
             <div className="p-12 text-center flex flex-col items-center gap-2">
-              <CheckCircle className="w-8 h-8 text-emerald-500" />
+              <CheckCircle className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
               <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">No assets match the active filter</p>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted-foreground">
                 Try switching the urgency tab or clearing your search query.
               </p>
             </div>
@@ -304,7 +306,7 @@ export default function Analysis() {
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                   {filteredAssets.map((a) => {
-                    const pill = URGENCY_PILL[a.sw.urgency];
+                    const pill = getUrgencyPill(a.sw.urgency, isDark);
                     return (
                       <tr
                         key={a.id}
@@ -325,7 +327,7 @@ export default function Analysis() {
                               <p className="font-semibold text-slate-900 dark:text-slate-100 group-hover:text-[#7C3AED] dark:group-hover:text-purple-400 transition-colors truncate">
                                 {a.model}
                               </p>
-                              <p className="text-[11px] text-slate-400 capitalize">{a.category}</p>
+                              <p className="text-[11px] text-muted-foreground capitalize">{a.category}</p>
                             </div>
                           </div>
                         </td>
@@ -340,7 +342,7 @@ export default function Analysis() {
                           <p className="font-mono text-slate-600 dark:text-slate-400">{formatCurrencyWhole(a.purchase)}</p>
                           <p
                             className={`font-mono text-[10px] font-semibold ${
-                              a.pnl >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"
+                              a.pnl >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"
                             }`}
                           >
                             {a.pnl >= 0 ? "+" : ""}
@@ -353,17 +355,17 @@ export default function Analysis() {
                           <span className="inline-flex items-center gap-1 font-mono font-semibold text-slate-800 dark:text-slate-200">
                             {a.depreciationCliff.daysAway}d
                           </span>
-                          <p className="text-[10px] text-slate-400">
+                          <p className="text-[10px] text-muted-foreground">
                             {a.sw.sellByLabel.replace("Sell by ", "")}
                           </p>
                         </td>
 
                         {/* Drop Risk */}
                         <td className="py-3.5 px-4 text-right">
-                          <p className="font-mono font-semibold text-red-600 dark:text-red-400">
+                          <p className="font-mono font-semibold text-red-700 dark:text-red-400">
                             −{formatCurrencyWhole(a.dropDollars)}
                           </p>
-                          <p className="font-mono text-[10px] text-red-500 dark:text-red-400">
+                          <p className="font-mono text-[10px] text-red-700 dark:text-red-400">
                             −{a.dropPct.toFixed(0)}%
                           </p>
                         </td>
