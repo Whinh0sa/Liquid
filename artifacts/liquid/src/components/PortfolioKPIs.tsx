@@ -80,7 +80,6 @@ export default function PortfolioKPIs({
           {onAddClick && (
             <button
               type="button"
-              aria-label="Add a physical asset to your portfolio"
               onClick={onAddClick}
               className="px-3.5 py-2 rounded-xl text-xs font-bold text-white shadow-xs transition-all hover:bg-[#6D28D9] flex items-center gap-1.5 active:scale-95"
               style={{ backgroundColor: "#7C3AED" }}
@@ -93,7 +92,7 @@ export default function PortfolioKPIs({
           {batchSellCount > 0 && onBatchSellClick && (
             <button
               type="button"
-              aria-label={`Batch exit ${batchSellCount} assets in urgent window`}
+              aria-label={`Batch Exit (${batchSellCount}) — sell assets in urgent window`}
               onClick={onBatchSellClick}
               className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/80 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors flex items-center gap-1.5"
             >
@@ -105,7 +104,7 @@ export default function PortfolioKPIs({
           {onScanClick && (
             <button
               type="button"
-              aria-label="Scan physical asset with camera"
+              aria-label="Spatial Scan — scan physical asset with camera"
               onClick={onScanClick}
               data-testid="btn-spatial-scan"
               className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#7C3AED] hover:bg-[#6D28D9] transition-all flex items-center gap-1.5 active:scale-95"

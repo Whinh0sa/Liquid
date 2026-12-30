@@ -303,7 +303,7 @@ export default function AssetCard({
           <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
-              aria-label={`Sell ${asset.model} now`}
+              aria-label={`Sell Now: ${asset.model}`}
               onClick={() => onSell(asset.id)}
               className="h-8 px-3 rounded-xl text-xs font-bold text-white transition-all hover:opacity-90"
               style={{ backgroundColor: "#059669" }}
@@ -403,7 +403,7 @@ export default function AssetCard({
       <div className="flex gap-2 pt-1" onClick={(e) => e.stopPropagation()}>
         <button
           type="button"
-          aria-label={`Sell ${asset.model} now`}
+          aria-label={`Sell Now: ${asset.model}`}
           onClick={() => onSell(asset.id)}
           className="flex-1 h-8 rounded-xl text-xs font-bold text-white transition-all hover:opacity-90"
           style={{ backgroundColor: "#059669" }}
