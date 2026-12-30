@@ -85,7 +85,6 @@ export default function AppLayout({
           <div className="flex items-center gap-2 sm:gap-3">
             <button
               type="button"
-              aria-label="Add a new physical asset"
               onClick={() => setShowAddModal(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#7C3AED] hover:bg-[#6D28D9] transition-all shadow-xs active:scale-95"
             >
@@ -114,7 +113,7 @@ export default function AppLayout({
               <SignInButton mode="modal">
                 <button
                   type="button"
-                  aria-label="Sign into your Liquid account"
+                  aria-label="Sign In to your Liquid account"
                   className="px-2.5 py-1 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 >
                   Sign In
