@@ -167,7 +167,7 @@ export default function AssetLedgerGrid({
             onClick={() => setActiveTab("window")}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
               activeTab === "window"
-                ? "bg-emerald-600 text-white"
+                ? "bg-emerald-700 text-white"
                 : "text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
             }`}
           >
@@ -187,7 +187,7 @@ export default function AssetLedgerGrid({
             onClick={() => setActiveTab("urgent")}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
               activeTab === "urgent"
-                ? "bg-amber-600 text-white"
+                ? "bg-amber-700 text-white"
                 : "text-slate-600 dark:text-slate-400 hover:text-amber-800 dark:hover:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30"
             }`}
           >

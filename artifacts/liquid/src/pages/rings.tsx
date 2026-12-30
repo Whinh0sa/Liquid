@@ -24,11 +24,15 @@ import AppLayout from "@/components/AppLayout";
 import AssetDrawer from "@/components/AssetDrawer";
 import { formatCurrencyWhole } from "@/lib/currency";
 import { computePortfolioHealth } from "@/lib/portfolioHealth";
-import { URGENCY_PILL } from "@/lib/urgency";
+import { getUrgencyPill, getUrgencyHeat } from "@/lib/urgency";
+import { getThemeTokens } from "@/lib/tokens";
+import { useTheme } from "@/context/ThemeContext";
 import AssetImage from "@/components/ui/AssetImage";
 import { useToast } from "@/hooks/use-toast";
 
 export default function Rings() {
+  const { isDark } = useTheme();
+  const tokens = getThemeTokens(isDark);
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { data, isLoading } = usePortfolio();
@@ -87,8 +91,8 @@ export default function Rings() {
       label: "Portfolio Health",
       desc: "Overall vitality score based on urgency mix and decay exposure",
       value: healthScore.score,
-      color: "#7C3AED",
-      track: "#EDE9FE",
+      color: tokens.brand.primary,
+      track: isDark ? "#2E254B" : "#EDE9FE",
       radius: 92,
       detail: `${healthScore.score}/100 · Grade ${healthScore.grade}`,
     },
@@ -96,8 +100,8 @@ export default function Rings() {
       label: "Capital Protected",
       desc: "Portfolio value currently insulated from near-term cliff drops",
       value: protectedPct,
-      color: "#059669",
-      track: "#D1FAE5",
+      color: tokens.semantic.window.base,
+      track: isDark ? "#0D2F27" : "#D1FAE5",
       radius: 72,
       detail: `${protectedPct}% capital secured`,
     },
@@ -105,8 +109,8 @@ export default function Rings() {
       label: "Stable Inventory",
       desc: "Percentage of inventory safely outside high-urgency cliff zones",
       value: safeInventoryPct,
-      color: "#D97706",
-      track: "#FEF3C7",
+      color: tokens.semantic.urgent.base,
+      track: isDark ? "#342610" : "#FEF3C7",
       radius: 52,
       detail: `${portfolio.length - windowCount} of ${portfolio.length} inventory stable`,
     },
@@ -126,18 +130,11 @@ export default function Rings() {
           : sw.urgency === "WINDOW"
           ? 70
           : 95;
-      const barColor =
-        sw.urgency === "CLIFF"
-          ? "#DC2626"
-          : sw.urgency === "URGENT"
-          ? "#D97706"
-          : sw.urgency === "WINDOW"
-          ? "#059669"
-          : "#64748B";
+      const barColor = getUrgencyHeat(sw.urgency, isDark);
 
       return { ...a, score, barColor, sw };
     });
-  }, [portfolio]);
+  }, [portfolio, isDark]);
 
   return (
     <AppLayout>
@@ -229,7 +226,7 @@ export default function Rings() {
                   y={CY + 12}
                   textAnchor="middle"
                   fontSize="11"
-                  fill="#64748B"
+                  fill={tokens.canvas.textSecondary}
                   fontFamily="'Inter', sans-serif"
                   fontWeight="700"
                   letterSpacing="1"
@@ -241,7 +238,7 @@ export default function Rings() {
                   y={CY + 28}
                   textAnchor="middle"
                   fontSize="10"
-                  fill="#94A3B8"
+                  fill={tokens.canvas.textMuted}
                   fontFamily="'Inter', sans-serif"
                   fontWeight="500"
                 >
@@ -295,7 +292,7 @@ export default function Rings() {
               <Activity className="w-4 h-4 text-[#7C3AED]" />
               Individual Asset Health Index
             </h2>
-            <span className="text-xs font-mono text-slate-400">
+            <span className="text-xs font-mono text-muted-foreground">
               {portfolio.length} Total Monitored
             </span>
           </div>
@@ -309,7 +306,7 @@ export default function Rings() {
           ) : (
             <div className="space-y-2.5">
               {breakdownItems.map((a, idx) => {
-                const pill = URGENCY_PILL[a.sw.urgency];
+                const pill = getUrgencyPill(a.sw.urgency, isDark);
                 return (
                   <motion.div
                     key={a.id}
@@ -331,7 +328,7 @@ export default function Rings() {
                         <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 group-hover:text-[#7C3AED] dark:group-hover:text-purple-400 transition-colors truncate">
                           {a.model}
                         </p>
-                        <p className="text-[10px] text-slate-400 capitalize">{a.category}</p>
+                        <p className="text-[10px] text-muted-foreground capitalize">{a.category}</p>
                       </div>
                     </div>
 
@@ -426,19 +423,19 @@ export default function Rings() {
                 <s.icon className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">{s.label}</p>
+                <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">{s.label}</p>
                 <p
                   className={`font-poppins font-bold text-xl tracking-tight ${
                     s.tone === "crimson"
-                      ? "text-red-600 dark:text-red-400"
+                      ? "text-red-700 dark:text-red-400"
                       : s.tone === "amber"
-                      ? "text-amber-700 dark:text-amber-400"
+                      ? "text-amber-800 dark:text-amber-400"
                       : "text-slate-900 dark:text-slate-100"
                   }`}
                 >
                   {s.value}
                 </p>
-                <p className="text-[11px] text-slate-400">{s.sub}</p>
+                <p className="text-[11px] text-muted-foreground">{s.sub}</p>
               </div>
             </motion.div>
           ))}

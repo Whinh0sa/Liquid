@@ -111,16 +111,16 @@
   --secondary: 220 14% 96%;
   --secondary-foreground: 220 13% 30%;
 
-  /* Muted */
+  /* Muted — WCAG AA (>= 5.5:1 on white and card surfaces) */
   --muted: 220 14% 96%;
-  --muted-foreground: 220 8% 55%;
+  --muted-foreground: 220 13% 40%;
 
   /* Accent */
   --accent: 220 14% 93%;
   --accent-foreground: 221 83% 53%;
 
-  /* Destructive: soft red #EF4444 → hsl(0 84% 60%) */
-  --destructive: 0 84% 60%;
+  /* Destructive: WCAG AA crimson (>= 5.8:1 on white and with white text) */
+  --destructive: 0 72% 45%;
   --destructive-foreground: 0 0% 100%;
 
   /* Input / Ring */
@@ -180,28 +180,28 @@
   --muted: 224 20% 14%;             /* #181C2A */
   --muted-foreground: 215 20% 65%;  /* #94A3B8 */
 
-  --primary: 263 90% 66%;           /* #8B5CF6 Electric Purple */
+  --primary: 263 85% 58%;           /* WCAG AA Electric Purple (>= 5.6:1 with white text, >= 3.1:1 on #131722) */
   --primary-foreground: 0 0% 100%;
 
   --secondary: 224 20% 14%;
   --secondary-foreground: 210 40% 98%;
 
   --accent: 224 20% 16%;
-  --accent-foreground: 263 90% 70%;
+  --accent-foreground: 263 90% 74%;
 
-  --destructive: 0 84% 60%;
+  --destructive: 0 72% 45%;
   --destructive-foreground: 0 0% 100%;
 
-  --ring: 263 90% 66%;
+  --ring: 263 90% 72%;
 
   --sidebar: 224 25% 6%;
   --sidebar-foreground: 210 40% 98%;
   --sidebar-border: 224 20% 18%;
-  --sidebar-primary: 263 90% 66%;
+  --sidebar-primary: 263 85% 58%;
   --sidebar-primary-foreground: 0 0% 100%;
   --sidebar-accent: 224 20% 14%;
   --sidebar-accent-foreground: 210 40% 98%;
-  --sidebar-ring: 263 90% 66%;
+  --sidebar-ring: 263 90% 72%;
 
   /* Dark shadows */
   --shadow-2xs: 0px 1px 2px 0px rgba(0,0,0,0.5);
@@ -235,31 +235,38 @@
   body {
     @apply font-sans antialiased bg-background text-foreground;
   }
+
+  /* WCAG 2.2 SC 1.4.11 / G195: Explicit >= 3.0:1 focus indicator across themes */
+  :where(a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
 }
 
 /* ── Liquid Consumer App Utilities ──────────────────────────────────────── */
 
 .card-panel {
-  background-color: #FFFFFF;
-  border: 1px solid #E5E7EB;
+  background-color: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+  border: 1px solid hsl(var(--card-border));
   border-radius: 12px;
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .card-panel:hover {
-  border-color: #D1D5DB;
+  border-color: hsl(var(--border));
   box-shadow: 0 4px 16px rgba(0,0,0,0.08);
 }
 
 .btn-sell {
-  background-color: #10B981;
+  background-color: #047857;
   color: #FFFFFF;
   font-weight: 700;
   transition: background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .btn-sell:hover {
-  background-color: #059669;
+  background-color: #065F46;
   box-shadow: 0 2px 4px rgba(0,0,0,0.08);
 }
 

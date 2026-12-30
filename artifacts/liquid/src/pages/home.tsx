@@ -38,6 +38,8 @@ import EmptyPortfolio from "@/components/EmptyPortfolio";
 import { computeSellWindow } from "@/lib/sellWindow";
 import { computePortfolioHealth } from "@/lib/portfolioHealth";
 import { computePortfolioMetrics } from "@/services/portfolioMetrics";
+import { getUrgencyPill } from "@/lib/urgency";
+import { useTheme } from "@/context/ThemeContext";
 
 import { useToast } from "@/hooks/use-toast";
 
@@ -60,6 +62,7 @@ const RELEASE_EVENTS = [
 ];
 
 export default function Home() {
+  const { isDark } = useTheme();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [optimisticNetWorth, setOptimisticNetWorth] = useState<number | null>(null);
@@ -292,32 +295,33 @@ export default function Home() {
               <div className="p-5 space-y-2.5 max-h-72 overflow-y-auto">
                 {batchTargets.map((a) => {
                   const sw = computeSellWindow(a.depreciationCliff.daysAway, a.depreciationCliff.projectedDrop / 100);
+                  const pill = getUrgencyPill(sw.urgency, isDark);
                   return (
                     <div
                       key={a.id}
                       className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#1A1F2E] border border-slate-100 dark:border-slate-800"
                     >
                       <div className="min-w-0 pr-3">
-                        <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider block">
+                        <span className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider block">
                           {a.category}
                         </span>
                         <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{a.model}</p>
                         <span
-                          className="text-[9px] font-bold px-1.5 py-0.5 rounded-full inline-block mt-0.5"
-                          style={
-                            sw.urgency === "WINDOW"
-                              ? { backgroundColor: "#ECFDF5", color: "#065F46" }
-                              : { backgroundColor: "#FFFBEB", color: "#92400E" }
-                          }
+                          className="text-[9px] font-bold px-1.5 py-0.5 rounded-full inline-block mt-0.5 border"
+                          style={{
+                            backgroundColor: pill.bg,
+                            color: pill.text,
+                            borderColor: pill.border,
+                          }}
                         >
                           {sw.urgency === "WINDOW" ? "Peak Window" : "Urgent Cliff"}
                         </span>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400 font-poppins">
+                        <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400 font-poppins">
                           {formatCurrency(a.currentValue / 100)}
                         </p>
-                        <p className="text-[11px] text-rose-500 font-medium">
+                        <p className="text-[11px] text-rose-700 dark:text-rose-400 font-medium">
                           protects {formatCurrency(a.depreciationCliff.projectedDrop / 100)}
                         </p>
                       </div>
@@ -343,8 +347,7 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={() => handleBatchSell(batchTargets)}
-                  className="w-full h-11 rounded-xl font-bold text-white text-xs tracking-wide flex items-center justify-center gap-2 transition-all hover:opacity-95"
-                  style={{ backgroundColor: "#059669" }}
+                  className="btn-sell w-full h-11 rounded-xl text-xs tracking-wide flex items-center justify-center gap-2"
                 >
                   <Package className="w-4 h-4" />
                   EXECUTE ALL {batchTargets.length} EXITS NOW
@@ -476,20 +479,20 @@ export default function Home() {
                     <span className="font-poppins font-bold text-base text-slate-900 dark:text-slate-100 leading-none">
                       {event.daysAway}
                     </span>
-                    <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-wide mt-0.5">
+                    <span className="text-[9px] font-semibold text-muted-foreground uppercase tracking-wide mt-0.5">
                       days
                     </span>
                   </div>
 
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{event.title}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                      Affects: <span className="font-medium text-slate-700 dark:text-slate-300">{event.affects}</span>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate mt-0.5">
+                      Affects: <span className="font-medium text-slate-800 dark:text-slate-200">{event.affects}</span>
                     </p>
                   </div>
 
                   <div className="text-right shrink-0">
-                    <span className="text-xs font-bold text-rose-600 block">{event.impact}%</span>
+                    <span className="text-xs font-bold text-rose-700 dark:text-rose-400 block">{event.impact}%</span>
                     <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full border ${sevBadge}`}>
                       {event.severity}
                     </span>
@@ -523,7 +526,7 @@ export default function Home() {
             <button
               type="button"
               onClick={() => setShowBatchModal(true)}
-              className="flex items-center gap-2.5 px-5 py-3 rounded-full font-bold text-white text-xs shadow-md whitespace-nowrap transition-all hover:scale-102 active:scale-98 bg-emerald-600 hover:bg-emerald-700"
+              className="btn-sell flex items-center gap-2.5 px-5 py-3 rounded-full text-xs shadow-md whitespace-nowrap transition-all hover:scale-102 active:scale-98"
             >
               <Package className="w-4 h-4" />
               <span>Liquidate All In Window</span>
@@ -590,43 +593,43 @@ function SessionPerformanceCard({
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="rounded-xl p-3 bg-slate-50 dark:bg-[#1A1F2E] border border-slate-100 dark:border-slate-800">
-          <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-1">
+          <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mb-1">
             Exited Items
           </p>
           <p className="font-poppins font-bold text-xl text-slate-900 dark:text-slate-100 leading-tight">
             {itemsSold}
           </p>
-          <p className="text-[11px] text-slate-400 mt-0.5">physical assets</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">physical assets</p>
         </div>
 
         <div className="rounded-xl p-3 bg-slate-50 dark:bg-[#1A1F2E] border border-slate-100 dark:border-slate-800">
-          <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-1">
+          <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mb-1">
             Gross Proceeds
           </p>
-          <p className="font-poppins font-bold text-xl text-emerald-600 dark:text-emerald-400 leading-tight">
+          <p className="font-poppins font-bold text-xl text-emerald-700 dark:text-emerald-400 leading-tight">
             {f(totalProceeds)}
           </p>
           <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-0.5">recovered value</p>
         </div>
 
         <div className="rounded-xl p-3 bg-slate-50 dark:bg-[#1A1F2E] border border-slate-100 dark:border-slate-800">
-          <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-1">
+          <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mb-1">
             Depreciation Avoided
           </p>
-          <p className="font-poppins font-bold text-xl text-emerald-600 dark:text-emerald-400 leading-tight">
+          <p className="font-poppins font-bold text-xl text-emerald-700 dark:text-emerald-400 leading-tight">
             {f(totalSaved)}
           </p>
           <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-0.5">cliff drop saved</p>
         </div>
 
         <div className="rounded-xl p-3 bg-slate-50 dark:bg-[#1A1F2E] border border-slate-100 dark:border-slate-800">
-          <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-1">
+          <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mb-1">
             Liquidation Efficiency
           </p>
           <p className="font-poppins font-bold text-xl text-purple-700 dark:text-purple-400 leading-tight">
             {efficiency}%
           </p>
-          <p className="text-[11px] text-slate-400 mt-0.5">of at-risk capital</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">of at-risk capital</p>
         </div>
       </div>
     </motion.section>

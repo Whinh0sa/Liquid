@@ -50,7 +50,7 @@ const VALUE_PROPS = [
     title: "Pre-Cliff Liquidation",
     body: "Algorithmic alert vectors trigger 14 days before successor hardware launches crush secondary demand. Exit at the cycle peak.",
     badge: "Predictive",
-    badgeColor: "#059669",
+    badgeColor: "#047857",
   },
   {
     kpi: "1-Click",
@@ -59,7 +59,7 @@ const VALUE_PROPS = [
     title: "Condition-Adjusted Exit",
     body: "Automated route dispatch across Chrono24, StockX, and eBay with grade-calibrated pricing, pre-filled manifests, and platform fee netting.",
     badge: "Zero friction",
-    badgeColor: "#D97706",
+    badgeColor: "#B45309",
   },
 ];
 
@@ -334,7 +334,7 @@ export default function Landing() {
             {PROOF_STATS.map(({ value, label }) => (
               <div key={label} className="flex flex-col items-center">
                 <span className="font-poppins font-bold text-2xl text-gray-900">{value}</span>
-                <span className="text-xs text-gray-400 mt-0.5">{label}</span>
+                <span className="text-xs text-slate-600 mt-0.5">{label}</span>
               </div>
             ))}
           </motion.div>
@@ -451,14 +451,14 @@ export default function Landing() {
                   <span className="font-mono text-4xl sm:text-5xl font-bold tracking-tight text-gray-900 group-hover:text-[#7C3AED] transition-colors">
                     {kpi}
                   </span>
-                  <span className="text-xs text-gray-400 font-mono">{kpiLabel}</span>
+                  <span className="text-xs text-slate-600 font-mono">{kpiLabel}</span>
                 </div>
 
                 <h3 className="font-poppins font-semibold text-lg text-gray-900 mb-2">{title}</h3>
                 <p className="text-gray-600 leading-relaxed text-sm font-sans">{body}</p>
               </div>
 
-              <div className="mt-8 pt-4 border-t border-gray-50 flex items-center justify-between text-xs text-gray-400 font-mono">
+              <div className="mt-8 pt-4 border-t border-gray-50 flex items-center justify-between text-xs text-slate-600 font-mono">
                 <span>0.00% manual entry</span>
                 <span className="text-[#7C3AED]">Automated feed →</span>
               </div>
@@ -479,7 +479,7 @@ export default function Landing() {
           >
             {/* Section header */}
             <motion.div variants={fadeUp} className="text-center max-w-xl mx-auto">
-              <span className="text-sm font-semibold uppercase tracking-widest text-amber-600">The loop</span>
+              <span className="text-sm font-semibold uppercase tracking-widest text-amber-800">The loop</span>
               <h2 className="font-poppins font-bold text-4xl sm:text-5xl text-gray-900 mt-4">
                 How Liquid works
               </h2>
@@ -525,10 +525,10 @@ export default function Landing() {
           {/* Left: copy */}
           <motion.div variants={fadeUp} className="flex flex-col gap-8">
             <div>
-              <span className="text-sm font-semibold uppercase tracking-widest text-amber-600">Track everything worth tracking</span>
+              <span className="text-sm font-semibold uppercase tracking-widest text-amber-800">Track everything worth tracking</span>
               <h2 className="font-poppins font-bold text-4xl sm:text-5xl text-gray-900 mt-4 leading-tight">
                 Not everything you own.<br />
-                <span className="text-amber-500">Everything with a market.</span>
+                <span className="text-amber-700">Everything with a market.</span>
               </h2>
             </div>
             <p className="text-gray-600 text-lg leading-relaxed">
@@ -566,10 +566,10 @@ export default function Landing() {
               {/* Header */}
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Portfolio Value</p>
+                  <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Portfolio Value</p>
                   <p className="font-poppins font-bold text-3xl text-gray-900 mt-0.5">£24,840</p>
                 </div>
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold" style={{ backgroundColor: "rgba(5,150,105,0.1)", color: "#059669" }}>
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold" style={{ backgroundColor: "#ECFDF5", color: "#065F46" }}>
                   <BarChart2 className="w-3.5 h-3.5" />
                   +£1,240 protected
                 </div>
@@ -581,33 +581,33 @@ export default function Landing() {
                   category: "Electronics",
                   img: "https://images.unsplash.com/photo-1695048133142-1a20484d2569?auto=format&fit=crop&w=120&q=80",
                   tag: "Sell now", 
-                  tagColor: "#059669", 
+                  tagColor: "#065F46", 
                   tagBg: "#ECFDF5", 
                   value: "£840", 
                   pct: "-12%", 
-                  pctColor: "#DC2626" 
+                  pctColor: "#B91C1C" 
                 },
                 { 
                   name: "Rolex Submariner Date", 
                   category: "Luxury Horology",
                   img: "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=120&q=80",
                   tag: "Planned hold", 
-                  tagColor: "#475569", 
+                  tagColor: "#334155", 
                   tagBg: "#F1F5F9", 
                   value: "£9,200", 
                   pct: "+4%", 
-                  pctColor: "#059669" 
+                  pctColor: "#047857" 
                 },
                 { 
                   name: "Air Jordan 1 Retro OG", 
                   category: "Sneakers",
                   img: "https://images.unsplash.com/photo-1552346154-21d32810aba3?auto=format&fit=crop&w=120&q=80",
                   tag: "Urgent cliff", 
-                  tagColor: "#D97706", 
+                  tagColor: "#92400E", 
                   tagBg: "#FFFBEB", 
                   value: "£620", 
                   pct: "-8%", 
-                  pctColor: "#DC2626" 
+                  pctColor: "#B91C1C" 
                 },
               ].map(({ name, category, img, tag, tagColor, tagBg, value, pct, pctColor }) => (
                 <div key={name} className="flex items-center justify-between p-3 rounded-xl border border-gray-100 hover:border-gray-200 transition-colors bg-white">
@@ -620,7 +620,7 @@ export default function Landing() {
                     <div>
                       <p className="text-sm font-semibold text-gray-900">{name}</p>
                       <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-[10px] text-gray-400 font-mono">{category}</span>
+                        <span className="text-[10px] text-slate-600 font-mono">{category}</span>
                         <span className="text-[10px] font-bold px-2 py-0.2 rounded-full inline-block" style={{ color: tagColor, backgroundColor: tagBg }}>
                           {tag}
                         </span>
@@ -637,7 +637,7 @@ export default function Landing() {
               <Link href="/dashboard">
                 <button
                   className="w-full py-3 rounded-xl text-sm font-bold text-white transition-all hover:opacity-90"
-                  style={{ backgroundColor: "#9126EF" }}
+                  style={{ backgroundColor: "#7C3AED" }}
                 >
                   Track your portfolio →
                 </button>
@@ -648,10 +648,10 @@ export default function Landing() {
             <div
               className="absolute -top-4 -right-4 bg-white border border-amber-200 rounded-2xl px-4 py-3 shadow-md flex items-center gap-2.5"
             >
-              <Bell className="w-4 h-4 text-amber-500 shrink-0" />
+              <Bell className="w-4 h-4 text-amber-700 shrink-0" />
               <div>
                 <p className="text-xs font-bold text-gray-900">Sell window open</p>
-                <p className="text-[10px] text-gray-400">iPhone 15 Pro · 14 days left</p>
+                <p className="text-[10px] text-slate-600">iPhone 15 Pro · 14 days left</p>
               </div>
             </div>
           </motion.div>
@@ -734,7 +734,7 @@ export default function Landing() {
               </button>
             </Link>
           </motion.div>
-          <motion.p variants={fadeUp} className="text-xs text-gray-400">
+          <motion.p variants={fadeUp} className="text-xs text-slate-600">
             Free forever on electronics. No signup friction.
           </motion.p>
         </motion.div>
@@ -743,13 +743,13 @@ export default function Landing() {
       {/* ── Footer ────────────────────────────────────────────────────────── */}
       <footer className="border-t border-gray-100 py-8 px-4">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <span className="font-poppins font-bold text-lg" style={{ color: "#9126EF" }}>Liquid</span>
-          <p className="text-xs text-gray-400">
+          <span className="font-poppins font-bold text-lg" style={{ color: "#7C3AED" }}>Liquid</span>
+          <p className="text-xs text-slate-600">
             Market estimates only. Liquid does not provide financial advice. Final valuations subject to platform verification.
           </p>
           <div className="flex gap-4">
-            <Link href="/dashboard"><span className="text-xs text-gray-400 hover:text-gray-600 transition-colors cursor-pointer">Dashboard</span></Link>
-            <Link href="/alerts"><span className="text-xs text-gray-400 hover:text-gray-600 transition-colors cursor-pointer">Alerts</span></Link>
+            <Link href="/dashboard"><span className="text-xs text-slate-600 hover:text-slate-900 transition-colors cursor-pointer">Dashboard</span></Link>
+            <Link href="/alerts"><span className="text-xs text-slate-600 hover:text-slate-900 transition-colors cursor-pointer">Alerts</span></Link>
           </div>
         </div>
       </footer>

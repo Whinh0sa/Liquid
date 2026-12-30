@@ -18,14 +18,14 @@ export function SellWindowTimeline({
 
   return (
     <div className="mt-3">
-      <div className="relative h-5 bg-gray-100 rounded-full overflow-hidden">
+      <div className="relative h-5 bg-slate-100 dark:bg-[#1A1F2E] rounded-full overflow-hidden">
         {/* Sell window zone — green */}
         <div
           className="absolute top-0 h-full rounded-full"
           style={{
             left: `${windowStartPct}%`,
             width: `${Math.max(windowWidthPct, 2)}%`,
-            backgroundColor: "rgba(16,185,129,0.35)",
+            backgroundColor: "rgba(4,120,87,0.35)",
           }}
         />
         {/* Danger zone — red (cliff onwards) */}
@@ -34,21 +34,21 @@ export function SellWindowTimeline({
           style={{
             left: `${cliffPct}%`,
             width: `${100 - cliffPct}%`,
-            backgroundColor: "rgba(239,68,68,0.2)",
+            backgroundColor: "rgba(185,28,28,0.25)",
           }}
         />
         {/* Today marker */}
         <div
-          className="absolute top-0 h-full w-0.5"
-          style={{ left: `${todayPct}%`, backgroundColor: "#F59E0B" }}
+          className="absolute top-0 h-full w-0.5 bg-amber-700 dark:bg-amber-400"
+          style={{ left: `${todayPct}%` }}
         />
       </div>
-      <div className="flex justify-between text-[9px] text-gray-400 font-medium mt-1 px-0.5">
-        <span style={{ color: "#F59E0B" }}>Today</span>
+      <div className="flex justify-between text-[9px] text-muted-foreground font-medium mt-1 px-0.5">
+        <span className="text-amber-700 dark:text-amber-400">Today</span>
         {sellWindow.windowStartDay > 0 && (
-          <span className="text-emerald-600">Window +{sellWindow.windowStartDay}d</span>
+          <span className="text-emerald-700 dark:text-emerald-400">Window +{sellWindow.windowStartDay}d</span>
         )}
-        <span className="text-red-400">Cliff +{cliff}d</span>
+        <span className="text-red-700 dark:text-red-400">Cliff +{cliff}d</span>
       </div>
     </div>
   );
@@ -77,10 +77,10 @@ export function ScenarioComparison({
     title: string;
     sub: string;
     value: number;
-    color: string;
+    valueClass: string;
     highlight: boolean;
     dimmed: boolean;
-    badge: { text: string; bg: string; color: string } | null;
+    badge: { text: string; className: string } | null;
     pct: number | null;
   };
 
@@ -96,15 +96,26 @@ export function ScenarioComparison({
               ? "Post-cliff"
               : "Pre-window",
       value: currentValue,
-      color: urgency === "WINDOW" ? "#059669" : urgency === "URGENT" ? "#EA580C" : "#1F2937",
+      valueClass:
+        urgency === "WINDOW"
+          ? "text-emerald-700 dark:text-emerald-400"
+          : urgency === "URGENT"
+            ? "text-amber-700 dark:text-amber-400"
+            : "text-slate-900 dark:text-slate-100",
       highlight: urgency === "WINDOW" || urgency === "URGENT",
       dimmed: false,
       pct: null,
       badge:
         urgency === "WINDOW"
-          ? { text: "Best time ✓", bg: "#D1FAE5", color: "#065F46" }
+          ? {
+              text: "Best time ✓",
+              className: "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300",
+            }
           : urgency === "URGENT"
-            ? { text: "Act now", bg: "#FFEDD5", color: "#9A3412" }
+            ? {
+                text: "Act now",
+                className: "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300",
+              }
             : null,
     },
     {
@@ -116,31 +127,42 @@ export function ScenarioComparison({
             ? "You're here now"
             : "Window closed",
       value: currentValue,
-      color: urgency === "PLANNED" ? "#9126EF" : urgency === "WINDOW" ? "#059669" : "#9CA3AF",
+      valueClass:
+        urgency === "PLANNED"
+          ? "text-purple-700 dark:text-purple-300"
+          : urgency === "WINDOW"
+            ? "text-emerald-700 dark:text-emerald-400"
+            : "text-muted-foreground",
       highlight: urgency === "PLANNED",
       dimmed: urgency === "URGENT" || urgency === "CLIFF",
       pct: 0,
       badge:
         urgency === "PLANNED"
-          ? { text: "Recommended", bg: "rgba(145,38,239,0.1)", color: "#9126EF" }
+          ? {
+              text: "Recommended",
+              className: "bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300",
+            }
           : null,
     },
     {
       title: "After cliff",
       sub: `~${daysAway}d from now`,
       value: postCliff,
-      color: "#DC2626",
+      valueClass: "text-red-700 dark:text-red-400",
       highlight: false,
       dimmed: false,
       pct: -lossPct,
-      badge: { text: `−${f(dropDollars)}`, bg: "#FEE2E2", color: "#991B1B" },
+      badge: {
+        text: `−${f(dropDollars)}`,
+        className: "bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-300",
+      },
     },
   ];
 
   return (
     <div>
-      <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-200 mb-3 flex items-center gap-2">
-        <Activity className="w-4 h-4 text-amber-500" />
+      <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200 mb-3 flex items-center gap-2">
+        <Activity className="w-4 h-4 text-amber-600 dark:text-amber-400" />
         Sell Scenario Comparison
       </h3>
       <div className="grid grid-cols-3 gap-2">
@@ -149,27 +171,25 @@ export function ScenarioComparison({
             key={col.title}
             className={`rounded-xl p-3 border flex flex-col gap-1 ${
               col.highlight
-                ? "bg-emerald-50/80 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60"
-                : "bg-slate-50 dark:bg-[#1A1F2E] border-slate-200 dark:border-slate-800"
+                ? "bg-emerald-50/80 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-800/60"
+                : col.dimmed
+                  ? "bg-slate-100/80 dark:bg-[#131722] border-slate-200 dark:border-slate-800"
+                  : "bg-slate-50 dark:bg-[#1A1F2E] border-slate-200 dark:border-slate-800"
             }`}
-            style={{
-              opacity: col.dimmed ? 0.5 : 1,
-            }}
           >
-            <p className="text-[9px] font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide leading-tight">
+            <p className="text-[9px] font-semibold text-muted-foreground uppercase tracking-wide leading-tight">
               {col.title}
             </p>
-            <p className="font-poppins font-bold text-sm leading-tight" style={{ color: col.color }}>
+            <p className={`font-poppins font-bold text-sm leading-tight ${col.valueClass}`}>
               {f(col.value)}
             </p>
-            <p className="text-[10px] text-gray-400 dark:text-slate-400 leading-tight">{col.sub}</p>
+            <p className="text-[10px] text-muted-foreground leading-tight">{col.sub}</p>
             {col.pct !== null && col.pct !== 0 && (
-              <p className="text-[10px] font-semibold text-red-500">{col.pct.toFixed(1)}%</p>
+              <p className="text-[10px] font-semibold text-red-700 dark:text-red-400">{col.pct.toFixed(1)}%</p>
             )}
             {col.badge && (
               <span
-                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full self-start mt-0.5"
-                style={{ backgroundColor: col.badge.bg, color: col.badge.color }}
+                className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full self-start mt-0.5 ${col.badge.className}`}
               >
                 {col.badge.text}
               </span>
@@ -177,10 +197,10 @@ export function ScenarioComparison({
           </div>
         ))}
       </div>
-      <p className="text-[11px] text-gray-400 dark:text-slate-400 mt-2 flex items-center gap-1.5">
-        <Zap className="w-3 h-3 text-amber-400 shrink-0" />
+      <p className="text-[11px] text-muted-foreground mt-2 flex items-center gap-1.5">
+        <Zap className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
         Missing the cliff costs approx.{" "}
-        <strong className="text-gray-600 dark:text-slate-200 font-semibold">{f(dailyCost)}/day</strong> amortised over the window.
+        <strong className="text-slate-700 dark:text-slate-200 font-semibold">{f(dailyCost)}/day</strong> amortised over the window.
       </p>
     </div>
   );
@@ -221,20 +241,20 @@ export function WhatIfSimulator({
           <SlidersHorizontal className="w-4 h-4 text-amber-500" />
           What-if Simulator
         </h3>
-        <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-300">
+        <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300">
           Drag to explore
         </span>
       </div>
       <div className="grid grid-cols-2 gap-3 mb-4">
-        <div className="rounded-xl p-3 bg-gray-50 dark:bg-[#1A1F2E] border border-gray-100 dark:border-slate-800">
-          <p className="text-[10px] text-gray-400 dark:text-slate-400 font-semibold uppercase tracking-wider mb-1">Sell in</p>
-          <p className="text-2xl font-poppins font-bold text-gray-900 dark:text-slate-100">{sellOffsetDays}d</p>
-          <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">{simulatedDaysAway}d until cliff</p>
+        <div className="rounded-xl p-3 bg-slate-50 dark:bg-[#1A1F2E] border border-slate-200/80 dark:border-slate-800">
+          <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mb-1">Sell in</p>
+          <p className="text-2xl font-poppins font-bold text-slate-900 dark:text-slate-100">{sellOffsetDays}d</p>
+          <p className="text-xs text-muted-foreground mt-1">{simulatedDaysAway}d until cliff</p>
         </div>
-        <div className="rounded-xl p-3 bg-gray-50 dark:bg-[#1A1F2E] border border-gray-100 dark:border-slate-800">
-          <p className="text-[10px] text-gray-400 dark:text-slate-400 font-semibold uppercase tracking-wider mb-1">Projected value</p>
-          <p className="text-2xl font-poppins font-bold text-emerald-600 dark:text-emerald-400">{f(simulatedValue)}</p>
-          <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">vs. now {f(currentValue)}</p>
+        <div className="rounded-xl p-3 bg-slate-50 dark:bg-[#1A1F2E] border border-slate-200/80 dark:border-slate-800">
+          <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mb-1">Projected value</p>
+          <p className="text-2xl font-poppins font-bold text-emerald-700 dark:text-emerald-400">{f(simulatedValue)}</p>
+          <p className="text-xs text-muted-foreground mt-1">vs. now {f(currentValue)}</p>
         </div>
       </div>
       <input
@@ -243,27 +263,27 @@ export function WhatIfSimulator({
         max={Math.max(0, Math.min(daysAway, 21))}
         value={sellOffsetDays}
         onChange={(e) => setSellOffsetDays(parseInt(e.target.value, 10))}
-        className="w-full accent-amber-500"
+        className="w-full accent-amber-600 dark:accent-amber-400"
       />
-      <div className="flex justify-between text-[10px] text-gray-400 font-medium mt-1">
+      <div className="flex justify-between text-[10px] text-muted-foreground font-medium mt-1">
         <span>Sell now</span>
         <span>+{Math.max(0, Math.min(daysAway, 21))}d</span>
       </div>
       <div className="grid grid-cols-3 gap-2 mt-4">
-        <div className="rounded-xl p-3 bg-red-50 border border-red-100">
-          <p className="text-[10px] text-red-400 font-semibold uppercase tracking-wider mb-1">Value lost</p>
-          <p className="text-sm font-bold text-red-500">{f(simulatedLoss)}</p>
+        <div className="rounded-xl p-3 bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900/50">
+          <p className="text-[10px] text-red-700 dark:text-red-300 font-semibold uppercase tracking-wider mb-1">Value lost</p>
+          <p className="text-sm font-bold text-red-800 dark:text-red-300">{f(simulatedLoss)}</p>
         </div>
-        <div className="rounded-xl p-3 bg-purple-50 border border-purple-100">
-          <p className="text-[10px] text-purple-400 font-semibold uppercase tracking-wider mb-1">PnL</p>
-          <p className="text-sm font-bold text-purple-600">
+        <div className="rounded-xl p-3 bg-purple-50 dark:bg-purple-950/30 border border-purple-100 dark:border-purple-900/50">
+          <p className="text-[10px] text-purple-700 dark:text-purple-300 font-semibold uppercase tracking-wider mb-1">PnL</p>
+          <p className="text-sm font-bold text-purple-800 dark:text-purple-300">
             {pctFromPurchase >= 0 ? "+" : ""}
             {pctFromPurchase.toFixed(1)}%
           </p>
         </div>
-        <div className="rounded-xl p-3 bg-emerald-50 border border-emerald-100">
-          <p className="text-[10px] text-emerald-500 font-semibold uppercase tracking-wider mb-1">Sell state</p>
-          <p className="text-sm font-bold text-emerald-600">
+        <div className="rounded-xl p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/50">
+          <p className="text-[10px] text-emerald-800 dark:text-emerald-300 font-semibold uppercase tracking-wider mb-1">Sell state</p>
+          <p className="text-sm font-bold text-emerald-800 dark:text-emerald-300">
             {simulatedWindow?.urgency === "WINDOW"
               ? "Ideal"
               : simulatedWindow?.urgency === "URGENT"
@@ -272,7 +292,7 @@ export function WhatIfSimulator({
           </p>
         </div>
       </div>
-      <p className="text-[11px] text-gray-400 mt-3 leading-relaxed">
+      <p className="text-[11px] text-muted-foreground mt-3 leading-relaxed">
         This simulates waiting from today to a future sell date and estimates the remaining resale value.
       </p>
     </div>

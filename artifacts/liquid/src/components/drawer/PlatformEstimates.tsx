@@ -77,8 +77,9 @@ export function PlatformEstimates({
               }`}
             >
               <div
-                className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-[10px] font-bold text-white"
-                style={{ backgroundColor: isTop ? "#10B981" : "#64748B" }}
+                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-[10px] font-bold text-white ${
+                  isTop ? "bg-emerald-700" : "bg-slate-600"
+                }`}
               >
                 {p.code}
               </div>
@@ -86,25 +87,25 @@ export function PlatformEstimates({
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="text-xs font-semibold text-gray-800 dark:text-slate-200">{p.name}</span>
                   {isTop && (
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
                       Best $
                     </span>
                   )}
                   {isFast && (
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-300">
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">
                       Fastest
                     </span>
                   )}
                 </div>
-                <p className="text-[10px] text-gray-400 dark:text-slate-400">
+                <p className="text-[10px] text-muted-foreground">
                   {p.tag} · {p.speed}
                 </p>
               </div>
               <div className="text-right shrink-0">
-                <p className={`text-sm font-bold ${isTop ? "text-emerald-600 dark:text-emerald-400" : "text-slate-900 dark:text-slate-100"}`}>
+                <p className={`text-sm font-bold ${isTop ? "text-emerald-700 dark:text-emerald-400" : "text-slate-900 dark:text-slate-100"}`}>
                   {f(p.net)}
                 </p>
-                <p className="text-[10px] text-gray-400 dark:text-slate-500">{((1 - p.fee) * 100).toFixed(0)}% net</p>
+                <p className="text-[10px] text-muted-foreground">{((1 - p.fee) * 100).toFixed(0)}% net</p>
               </div>
             </div>
           );
